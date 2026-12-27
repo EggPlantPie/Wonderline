@@ -1,7 +1,7 @@
 # Twilio Voice AI Hackathon
 [Overview](https://twilio.devpost.com/) · [Rules](https://twilio.devpost.com/rules) · [Resources](https://twilio.devpost.com/resources)
 
-Reviewed the official Rules PDF, printed 28 December 2026, pages 3–6, sections 1–6. Live updates and starter resources remain unchecked. Track 2, The Voice-First NPC, accepts ConversationRelay plus a responsive AI character on a real call. Pip and the OpenAI adapter fit the design. Offline simulation alone cannot qualify.
+Reviewed the founder-supplied official Rules PDF, printed 28 December 2026, pages 3–6, sections 1–6. Live updates and starter resources remain unchecked. Track 2, The Voice-First NPC, accepts Media Streams or ConversationRelay with a responsive AI character on a real call (section 4, page 4). The rules do not guarantee that a specific trial account supports Media Streams. Pip and the OpenAI adapter fit the design. Offline simulation alone cannot qualify.
 
 ## Dates and account
 Registration and submissions run from 1 December 2026 at 9 am Pacific through 25 January 2027 at 5 pm PST (26 January at noon Sydney). Judging runs 4–16 February, ending at 5 pm Pacific. Winners announced 19 February. No purchase required to enter or win.
@@ -12,7 +12,7 @@ A trial lacks ConversationRelay. Registered eligible entrants may [request one U
 - [ ] Founder registers and confirms majority, residence, affiliation, conflict and support restrictions. Check ownership and third-party permissions, including tools and assets. Technical help is permitted subject to original work, entrant creativity and ownership. Document work during the submission window and substantial changes to any pre-existing project.
 - [ ] Demonstrate real speech, responsive AI, interruption handling, low latency and consistent installation. Include the project phone number even if using an outbound judge trigger.
 - [ ] Provide free, unrestricted working access for sponsor, administrator and judges through 16 February at 5 pm Pacific. Current founder-only controls do not satisfy this. Plan separate judge access with approval and adequate funding. Supply dedicated test credentials in testing instructions if the test site is private. Keep admin access private.
-- [ ] Verify the public repository with all code, assets, setup instructions and a visible auto-detected open-source licence. Scan for secrets and confirm licence detection.
+- [ ] Verify the public GitHub repository with all code, assets, setup instructions and a visible auto-detected open-source licence. Scan for secrets and confirm licence detection.
 - [ ] Write English features, functionality and test instructions. Include English translations if needed. Show an end-to-end live call on the actual device in a public YouTube video under three minutes. Clear third-party marks, music and materials. Include the video URL. Architecture diagram optional.
 - [ ] Check updates, review rights granted on entry, verify links and obtain explicit submission approval before deadline. Treat the submission as frozen afterward.
 

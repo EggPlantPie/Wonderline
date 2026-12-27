@@ -1,7 +1,5 @@
 name: Verify
-on:
-  push:
-    branches: [wonderline-initial]
+on: [push, pull_request]
 permissions:
   contents: read
 jobs:
@@ -15,14 +13,22 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: npm install --ignore-scripts
-      - run: ./node_modules/.bin/biome check --write --unsafe src test public/app.js build.mjs
-      - name: Prepare public source and npm lock for review
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: npm test
+      - name: Smoke test with calling disabled
         run: |
-          node <<'NODE'
-          const fs = require('node:fs')
-          for (const path of ["src/game.ts","src/model.ts","src/budget.ts","src/server.ts","src/start.ts","build.mjs","public/app.js","test/core.ts","test/guard.mjs","src/media.ts","test/media.ts","package-lock.json"]) {
-            const data = fs.readFileSync(path, 'utf8')
-            for(let i = 0; i < data.length; i += 2000) console.log('PUBLIC_FILE '+JSON.stringify([path,data.slice(i,i+2000)]))
-          }
-          NODE
+          node src/start.ts &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --fail --retry 8 --retry-connrefused http://127.0.0.1:3000/health
+          curl --fail http://127.0.0.1:3000/version | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8"));if(v.callingEnabled!==false)process.exit(1)'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3000/call)" = 403
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wonderline-rehearsal
+          path: Try-Wonderline.html
+          if-no-files-found: error
+          retention-days: 14

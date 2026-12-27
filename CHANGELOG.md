@@ -1,4 +1,5 @@
 # 0.2.0 · Media Streams
+- View server status, build version and calling availability under Private phone tests. Download the offline rehearsal from a passing GitHub build.
 - Mindreader can now use Twilio Media Streams without ConversationRelay. The same switchboard, outbound controls and game rules apply.
 - Added streaming transcription and playback, interruption handling and a voice line limit. Relay remains selectable.
 - Simulated only. No live trial access, real audio quality, deployment or pricing verified.

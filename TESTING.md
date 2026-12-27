@@ -1,5 +1,5 @@
 # Acceptance
-Run npm run check, npm run build and npm test on Node 24. Tests strip provider variables, block non-loopback TCP sockets, inject fake dialling and mock inference. Never use production fixtures. CI also checks /health and /version.
+Run npm run check, npm run build and npm test on Node 24. Tests strip provider variables, block non-loopback TCP sockets, inject fake dialling and mock inference. Never use production fixtures. CI checks /health and /version, verifies outbound calling is disabled and uploads the standalone rehearsal.
 
 ## Offline transport coverage
 Mock Twilio webhook signatures, bidirectional WebSockets, transcription and speech. Verify no Relay XML in Streams mode, audio conversion across split chunks, invalid call rejection before provider access, stale transcript suppression, keypad input, clear events, outbound direct selection, disconnects, provider errors and line limits. No acoustic quality or real account entitlement is inferred from these fixtures.
