@@ -1,0 +1,17 @@
+# Acceptance
+Run npm run check, npm run build and npm test on Node 24. Tests strip provider variables, block non-loopback TCP sockets, inject fake dialling and mock inference. Never use production fixtures. CI checks /health and /version, verifies outbound calling is disabled and uploads the standalone rehearsal.
+
+## Offline transport coverage
+Mock Twilio webhook signatures, bidirectional WebSockets, transcription and speech. Verify no Relay XML in Streams mode, audio conversion across split chunks, invalid call rejection before provider access, stale transcript suppression, keypad input, clear events, outbound direct selection, disconnects, provider errors and line limits. No acoustic quality or real account entitlement is inferred from these fixtures.
+
+## Free rehearsal
+Open Try-Wonderline.html. Key 101 as text or tap Play 101. Think of a cat. Answer consistently. Try nine uncertain answers, reject the guess and play again. Check switchboard, unknown extension and goodbye. No browser audio is requested.
+
+## First approved live test
+Use only an adult verified phone. Confirm approved costs, provider restrictions, consent and the running commit. Have a second person or the founder observe the call.
+1. Dial the number. Check disclosure and select by speech. Return to switchboard and key 101. Try a descriptive clue, uncertainty, silence and interruption. Check for stale speech, duplicate questions, delay, correct counting, replay and immediate goodbye.
+2. On iPhone Safari open the host, unlock Private phone tests, check the masked destination, select Call me and confirm once. Expect one call directly into Pip. Confirm cancellation sends no request.
+3. Check denied signatures and unapproved callers with fixtures. Test socket loss (Streams ends, Relay allows reconnection), model timeout and termination at six minutes. Compare reservations and actual charges. Check logs for personal data. Disable calling afterward.
+4. Verify a small approved merge and rollback from iPhone using the same number. Record commit, timings, outcome and sanitised faults. Do not retain audio or transcripts.
+
+Pending checks include live provider signatures, voice latency, Safari, storage persistence, deployment gates, provider costs and all future experiences. No children in initial tests.

@@ -1,0 +1,100 @@
+import { createHmac } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+export function config(e: NodeJS.ProcessEnv) {
+	function num(name: string, value: number, max = 100000) {
+		const n = Number(e[name] || value);
+		if (!Number.isSafeInteger(n) || n < 1 || n > max)
+			throw Error(`Invalid ${name}`);
+		return n;
+	}
+	const transport = e.VOICE_TRANSPORT || "streams";
+	if (transport !== "streams" && transport !== "relay")
+		throw Error("Invalid VOICE_TRANSPORT");
+	const c = {
+		transport,
+		voiceLines: num("VOICE_LINES", 24, 60),
+		enabled: e.CALLS_ENABLED === "true",
+		origin: e.PUBLIC_URL ?? "",
+		token: e.TWILIO_AUTH_TOKEN ?? "",
+		account: e.TWILIO_ACCOUNT_SID ?? "",
+		from: e.TWILIO_NUMBER ?? "",
+		phones: e.VERIFIED_NUMBERS?.split(",") ?? [],
+		secret: e.ADMIN_TOKEN ?? "",
+		key: e.OPENAI_API_KEY ?? "",
+		name: e.OPENAI_MODEL ?? "gpt-4.1-mini",
+		requests: num("MODEL_REQUESTS", 12, 30),
+		minutes: num("CALL_MINUTES", 6, 15),
+		daily: num("DAILY_MINUTES", 18),
+		monthly: num("MONTHLY_CENTS", 500),
+		rate: num("RESERVE_CENTS_PER_MINUTE", 25),
+		concurrency: num("CONCURRENT", 1, 10),
+		hourly: num("CALLS_PER_HOUR", 2),
+	};
+	if (
+		c.enabled &&
+		(!/^https:\/\/[a-z0-9.-]+$/.test(c.origin) ||
+			!c.key ||
+			!c.account ||
+			!c.token ||
+			c.secret.length < 32 ||
+			!c.phones.length ||
+			![c.from, ...c.phones].every((x) => /^\+[1-9]\d{7,14}$/.test(x)) ||
+			!e.DB_PATH ||
+			!e.RESERVE_CENTS_PER_MINUTE)
+	)
+		throw Error("Incomplete live settings");
+	return c;
+}
+export type Config = ReturnType<typeof config>;
+export function ledger(db: DatabaseSync, c: Config) {
+	db.exec(
+		"PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS calls(id TEXT PRIMARY KEY,who TEXT,at INTEGER,until INTEGER,minutes INTEGER,cents INTEGER)",
+	);
+	function totals(now = Date.now()) {
+		const date = new Date(now).toISOString();
+		return db
+			.prepare(
+				"SELECT coalesce(sum(CASE WHEN at>=? THEN minutes ELSE 0 END),0) minutes,coalesce(sum(cents),0) cents FROM calls WHERE at>=?",
+			)
+			.get(
+				Date.parse(date.slice(0, 10)),
+				Date.parse(`${date.slice(0, 7)}-01`),
+			) as { minutes: number; cents: number };
+	}
+	function reserve(id: string, phone: string, now = Date.now()) {
+		if (!c.enabled || !c.phones.includes(phone)) return false;
+		const who = createHmac("sha256", c.secret).update(phone).digest("hex");
+		db.exec("BEGIN IMMEDIATE");
+		try {
+			db.prepare("DELETE FROM calls WHERE at<?").run(now - 32 * 86400000);
+			const used = totals(now);
+			const counts = db
+				.prepare(
+					"SELECT count(*) FILTER(WHERE until>?) active,count(*) FILTER(WHERE who=? AND at>?) recent FROM calls",
+				)
+				.get(now, who, now - 3600000) as { active: number; recent: number };
+			const cost = c.minutes * c.rate;
+			if (
+				counts.active >= c.concurrency ||
+				counts.recent >= c.hourly ||
+				used.minutes + c.minutes > c.daily ||
+				used.cents + cost > c.monthly
+			)
+				return false;
+			return (
+				db
+					.prepare("INSERT OR IGNORE INTO calls VALUES(?,?,?,?,?,?)")
+					.run(id, who, now, now + c.minutes * 60000 + 60000, c.minutes, cost)
+					.changes === 1
+			);
+		} finally {
+			db.exec("COMMIT");
+		}
+	}
+	return {
+		reserve,
+		totals,
+		finish: (id: string) =>
+			db.prepare("UPDATE calls SET until=0 WHERE id=?").run(id),
+	};
+}
