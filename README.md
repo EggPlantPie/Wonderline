@@ -1,0 +1,16 @@
+# Wonderline
+A phone arcade for fictional AI characters. Version 0.2.0 is a Phase 1 prototype. Extension 101 is playable offline. No production phone service is connected.
+
+## Voice options
+The default phone transport is Twilio bidirectional Media Streams with OpenAI Realtime transcription, the Mindreader text engine and streaming speech synthesis. ConversationRelay is optional. Set VOICE_TRANSPORT=relay only after confirming access and reviewing costs. Both transports require a hosted server, a voice number and approved provider configuration. Trial access to Streams is unverified. Calling stays disabled by default.
+
+## Try Pip
+After building, open the generated Try-Wonderline.html in a browser and tap Play 101. Pick one of the twelve sample answers. Answer yes, no or not sure. Try typing switchboard, 101 and goodbye. The offline game uses a small decision table. Freeform inference requires live model configuration.
+
+## Develop
+Use Node 24. Run `npm install`, `npm run check`, `npm test`, then `npm start`. The server builds the standalone rehearsal and browser module at startup and listens on port 3000. No credentials needed. Use `npm run build` to regenerate both without starting a server. Never edit generated files.
+
+See [setup and approvals](DEPLOYMENT.md), [costs](COSTS.md), [testing](TESTING.md), [architecture](ARCHITECTURE.md), [product](PRODUCT.md), [delivery plan](ROADMAP.md) and [competition](HACKATHON.md).
+
+## Licence
+[MIT](LICENSE)

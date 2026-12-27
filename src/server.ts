@@ -1,0 +1,125 @@
+import {handleStream,voiceApi} from "./media.ts"
+import {randomUUID,timingSafeEqual} from "node:crypto"
+import {readFileSync} from "node:fs"
+import {createServer,type IncomingMessage} from "node:http"
+import type {DatabaseSync} from "node:sqlite"
+import twilio from "twilio"
+import {type WebSocket,WebSocketServer} from "ws"
+import {type Config,ledger} from "./budget.ts"
+import {type Brain,Game,welcome} from "./game.ts"
+import {model} from "./model.ts"
+
+export function signed(c:Config,req:IncomingMessage,params:Record<string,string>){
+ const sig=req.headers["x-twilio-signature"]
+ return c.enabled&&typeof sig==="string"&&twilio.validateRequest(c.token,sig,c.origin+req.url,params)
+}
+export function xml(origin:string,ticket?:string,transport="streams"){
+ const response=new twilio.twiml.VoiceResponse()
+ if(ticket&&transport==="streams")response.connect().stream({url:origin.replace("https:","wss:")+"/streams/"+ticket})
+ else if(ticket)response.connect().conversationRelay({url:origin.replace("https:","wss:")+"/relay/"+ticket,dtmfDetection:true,interruptible:"any",applicationReconnect:true})
+ response.hangup()
+ return response.toString()
+}
+type Call={id:string,sid:string,game:Game,brain:Brain,ws?:WebSocket,stop?:()=>void,direct:boolean}
+export function build(c:Config,db:DatabaseSync,dial:(to:string,url:string)=>Promise<string>,version:object,makeBrain=()=>model(c.key,c.name,c.requests),api=voiceApi){
+ const budget=ledger(db,c)
+ const calls=new Map<string,Call>()
+ const sockets=new WebSocketServer({noServer:true,maxPayload:16384})
+ function finish(ticket:string){
+ const call=calls.get(ticket)
+ if(!call)return
+ calls.delete(ticket)
+ call.game.interrupt()
+ call.stop?.()
+ if(c.transport==="relay"&&call.ws?.readyState===1)call.ws.send(JSON.stringify({type:"end"}))
+ call.ws?.close()
+ budget.finish(call.id)
+ }
+ function register(ticket:string,id:string,sid:string,direct:boolean){
+ calls.set(ticket,{id,sid,direct,game:new Game(),brain:makeBrain()})
+ setTimeout(()=>finish(ticket),c.minutes*60000).unref()
+ }
+ const server=createServer(async(req,res)=>{
+ res.setHeader("Cache-Control","no-store")
+ res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+ const send=(status:number,body="",type="application/json")=>{res.writeHead(status,{"Content-Type":type+"; charset=utf-8"});res.end(body)}
+ const path=req.url??""
+ try{
+ if(req.method==="GET"){
+ if(path==="/health") {db.prepare("SELECT 1").get();return send(200,'{"ok":true}')}
+ if(path==="/version")return send(200,JSON.stringify(version))
+ if(["/","/app.js","/game.js"].includes(path))return send(200,readFileSync(path==="/"?"public/index.html":"public"+path,"utf8"),path==="/"?"text/html":"text/javascript")
+ }
+ if(req.method!=="POST"||!c.enabled)return send(403)
+ let raw=""
+ req.setEncoding("utf8")
+ for await(const part of req){raw+=part;if(raw.length>8192)return send(413)}
+ if(path==="/admin"||path==="/call"){
+ const token=Buffer.from(req.headers.authorization??"")
+ const expected=Buffer.from("Bearer "+c.secret)
+ if(token.length!==expected.length||!timingSafeEqual(token,expected))return send(401)
+ if(path==="/admin")return send(200,JSON.stringify({destinations:c.phones.map(n=>"•••"+n.slice(-4)),from:c.from,reserved:budget.totals()}))
+ const body=JSON.parse(raw)
+ const phone=Number.isInteger(body.index)?c.phones[body.index]:undefined
+ if(!phone||body.confirm!==true||body.extension!=="101")return send(400)
+ const ticket=randomUUID()
+ if(!budget.reserve(ticket,phone))return send(429)
+ const sid=await dial(phone,c.origin+"/answer/"+ticket)
+ register(ticket,ticket,sid,true)
+ return send(202,"{}")
+ }
+ const params=Object.fromEntries(new URLSearchParams(raw))
+ if(!signed(c,req,params)||params.AccountSid!==c.account||!params.CallSid)return send(403)
+ let ticket:string|undefined
+ if(path==="/voice"&&params.To===c.from&&params.Direction==="inbound"&&budget.reserve(params.CallSid,params.From)){
+ ticket=randomUUID()
+ register(ticket,params.CallSid,params.CallSid,false)
+ }else if(path.startsWith("/answer/")){
+ const key=path.slice(8)
+ if(calls.get(key)?.sid===params.CallSid)ticket=key
+ }
+ return send(200,xml(c.origin,ticket,c.transport),"text/xml")
+ }catch{return send(503)}
+ })
+ server.on("upgrade",(req,socket,head)=>{
+ const ticket=req.url?.split("/")[2]??""
+ const call=calls.get(ticket)
+ if(!call||req.url!=="/"+c.transport+"/"+ticket||!signed(c,req,{}))return socket.destroy()
+ sockets.handleUpgrade(req,socket,head,ws=>{
+ if(c.transport==="streams"){
+ if(call.ws)return ws.close()
+ call.ws=ws
+ call.stop=handleStream(ws,c,call,()=>finish(ticket),api)
+ return
+ }
+ let ready=false
+ const timeout=setTimeout(()=>{if(!ready)ws.close()},5000).unref()
+ ws.on("error",()=>ws.terminate())
+ ws.on("close",()=>{clearTimeout(timeout);if(call.ws===ws){call.game.interrupt();setTimeout(()=>{if(call.ws===ws)finish(ticket)},15000).unref()}})
+ ws.on("message",async bytes=>{
+ try{
+ const msg=JSON.parse(bytes.toString())
+ const game=call.game
+ const speak=(token:string)=>{if(token&&ws.readyState===1&&call.ws===ws)ws.send(JSON.stringify({type:"text",token,last:true}))}
+ if(!ready){
+ if(msg.type!=="setup"||msg.callSid!==call.sid||!calls.has(ticket))return ws.close()
+ ready=true
+ const resume=!!call.ws
+ call.ws?.close()
+ call.ws=ws
+ game.interrupt()
+ return speak(resume?game.last:call.direct?"Wonderline fictional AI. "+game.start():welcome)
+ }
+ if(ws!==call.ws)return
+ if(msg.type==="interrupt")return game.interrupt()
+ if(msg.type==="error")return finish(ticket)
+ const key=msg.type==="dtmf"
+ if(!key&&(msg.type!=="prompt"||!msg.last))return
+ const line=await game.turn(key?msg.digit:msg.voicePrompt,call.brain,key)
+ if(game.phase==="end"){finish(ticket)}else speak(line)
+ }catch{ws.close()}
+ })
+ })
+ })
+ return server
+}
