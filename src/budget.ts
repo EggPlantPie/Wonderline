@@ -10,7 +10,11 @@ export function config(e: NodeJS.ProcessEnv) {
 		return n;
 	}
 	const transport = e.VOICE_TRANSPORT || "streams";
-	if (transport !== "streams" && transport !== "relay")
+	if (
+		transport !== "streams" &&
+		transport !== "relay" &&
+		transport !== "agent-connect"
+	)
 		throw Error("Invalid VOICE_TRANSPORT");
 	const browserModel = e.BROWSER_VOICE_MODEL || realtimeModel;
 	if (browserModel !== "standard" && browserModel !== realtimeModel)
@@ -25,6 +29,8 @@ export function config(e: NodeJS.ProcessEnv) {
 			e.PUBLIC_URL ||
 			(e.RAILWAY_PUBLIC_DOMAIN ? `https://${e.RAILWAY_PUBLIC_DOMAIN}` : ""),
 		token: e.TWILIO_AUTH_TOKEN ?? "",
+		apiKey: e.TWILIO_API_KEY ?? "",
+		apiSecret: e.TWILIO_API_SECRET ?? "",
 		account: e.TWILIO_ACCOUNT_SID ?? "",
 		from: e.TWILIO_NUMBER ?? "",
 		phones: e.VERIFIED_NUMBERS?.split(",") ?? [],
@@ -57,6 +63,7 @@ export function config(e: NodeJS.ProcessEnv) {
 		(!/^https:\/\/[a-z0-9.-]+$/.test(c.origin) ||
 			!c.key ||
 			!c.account ||
+			(transport === "agent-connect" && (!c.apiKey || !c.apiSecret)) ||
 			!c.token ||
 			!c.phones.length ||
 			![c.from, ...c.phones].every((x) => /^\+[1-9]\d{7,14}$/.test(x)) ||

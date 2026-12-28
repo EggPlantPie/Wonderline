@@ -4,6 +4,11 @@ Run npm run check, npm run build and npm test on Node 24. Tests strip provider v
 ## Offline transport coverage
 Mock Twilio webhook signatures, bidirectional WebSockets, transcription and speech. Verify no Relay XML in Streams mode, audio conversion across split chunks, invalid call rejection before provider access, stale transcript suppression, keypad input, clear events, outbound direct selection, disconnects, provider errors and line limits. No acoustic quality or real account entitlement is inferred from these fixtures.
 
+## Agent Connect
+Run `npm run test:agent` for the real Twilio Agent Connect SDK with a local fake Twilio client and OpenAI socket. Check signed admission, spoken and keypad routing, direct outbound greetings, two-way audio, interruption and stale audio suppression, failed setup, duplicate starts, model failures, budget enforcement and teardown. No Twilio or OpenAI traffic is required.
+
+For the first approved call, confirm the phone status shows Twilio Agent Connect, compare startup and interruption latency over a real phone, and check provider usage. Verify that 0 returns to the switchboard. The browser voice test alone cannot verify this phone path.
+
 ## Free rehearsal
 Open Try-Wonderline.html. Key 101 as text or tap Play 101. Think of a cat. Answer consistently. Try nine uncertain answers, reject the guess and play again. Check switchboard, unknown extension and goodbye. No browser audio is requested.
 

@@ -1,6 +1,6 @@
 {
   "name": "wonderline",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node src/start.ts",
+    "test:agent": "node --import ./test/guard.mjs --test test/agent.ts",
     "test": "node --import ./test/guard.mjs --test test/*.ts",
     "check": "biome check src test public/app.js public/admin.js public/capture.js public/voice-test.js build.mjs && tsc --noEmit",
     "build": "node build.mjs",
@@ -15,6 +16,7 @@
   },
   "dependencies": {
     "twilio": "^6.4.1",
+    "twilio-agent-connect": "2.8.0",
     "ws": "^8.23.4"
   },
   "devDependencies": {

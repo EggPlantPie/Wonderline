@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { DatabaseSync } from "node:sqlite";
 import twilio from "twilio";
 import { type WebSocket, WebSocketServer } from "ws";
+import type { agentCall } from "./agent.ts";
 import { adminAuth } from "./auth.ts";
 import { type Config, ledger, realtimeModel } from "./budget.ts";
 import { type Brain, Game, welcome } from "./game.ts";
@@ -29,7 +30,7 @@ export function xml(origin: string, ticket?: string, transport = "streams") {
 		response
 			.connect()
 			.stream({ url: `${origin.replace("https:", "wss:")}/streams/${ticket}` });
-	else if (ticket)
+	else if (ticket && transport === "relay")
 		response.connect().conversationRelay({
 			url: `${origin.replace("https:", "wss:")}/relay/${ticket}`,
 			dtmfDetection: true,
@@ -47,6 +48,7 @@ type Call = {
 	ws?: WebSocket;
 	stop?: () => void;
 	direct: boolean;
+	agent?: Promise<Awaited<ReturnType<typeof agentCall>>>;
 };
 export function build(
 	c: Config,
@@ -194,6 +196,26 @@ export function build(
 				const key = path.slice(8);
 				if (calls.get(key)?.sid === params.CallSid) ticket = key;
 			}
+			if (ticket && c.transport === "agent-connect") {
+				const call = calls.get(ticket);
+				if (!call) return send(403);
+				const key = ticket;
+				call.agent ??= import("./agent.ts").then(({ agentCall }) =>
+					agentCall(c, key, call, () => finish(key), realtime),
+				);
+				try {
+					const agent = await call.agent;
+					if (!calls.has(key)) {
+						agent.stop();
+						return send(403);
+					}
+					call.stop = agent.stop;
+					return send(200, agent.xml, "text/xml");
+				} catch {
+					finish(key);
+					return send(503);
+				}
+			}
 			return send(200, xml(c.origin, ticket, c.transport), "text/xml");
 		} catch {
 			return send(503);
@@ -257,6 +279,13 @@ export function build(
 		const call = calls.get(ticket);
 		if (!call || req.url !== `/${c.transport}/${ticket}` || !signed(c, req, {}))
 			return socket.destroy();
+		if (c.transport === "agent-connect") {
+			if (!call.agent) return socket.destroy();
+			void call.agent
+				.then((agent) => agent.upgrade(req, socket, head))
+				.catch(() => socket.destroy());
+			return;
+		}
 		sockets.handleUpgrade(req, socket, head, (ws) => {
 			if (c.transport === "streams") {
 				if (call.ws) return ws.close();
