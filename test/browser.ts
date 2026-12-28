@@ -223,7 +223,10 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 	assert.deepEqual(setup.session.audio.output, { format, voice: "marin" });
 	const ready = once(client, "message");
 	event("session.updated");
-	assert.match((await receive(peer)).response.instructions, /Pip Quill/);
+	assert.match(
+		(await receive(peer)).response.instructions,
+		/fictional AI.*Pip Quill.*think too loudly/,
+	);
 	assert.equal((await ready)[0].toString(), "ready");
 	const pcm = Buffer.alloc(960, 42);
 	client.send(pcm);
@@ -261,6 +264,7 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 		done({ type: "message", content: [{ type: "output_audio", transcript }] });
 	}
 	const first = await receive(peer);
+	assert.match(first.response.instructions, /fallible silent rival/);
 	assert.match(first.response.instructions, /eliminate many plausible options/);
 	assert.match(first.response.instructions, /Clue 2 of at most 20/);
 	clue("I heard you.");
@@ -276,7 +280,7 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 	await repeated.return?.();
 	clue("Is it alive, or was it once?");
 	assert.match((await reply()).response.instructions, /Clue 2 of at most 20/);
-	clue("Is it alive, or was it once?");
+	clue("How curious! Is it alive, or was it once?");
 	// The opening already asked this question. It must not count twice.
 	for (let n = 2; n <= 20; n++) {
 		assert.match(
@@ -319,7 +323,7 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 	done({ type: "function_call", name: "yes", call_id: "replay" });
 	await replay;
 	assert.match(JSON.stringify(events[3]), /"call_id":"replay"/);
-	assert.match(JSON.stringify(events[4]), /Pip Quill/);
+	assert.match(JSON.stringify(events[4]), /New thought.*Is it alive/);
 	done();
 	// The replay can continue past the former ten-response limit.
 	for (let question = 2; question <= 5; question++) {
@@ -329,6 +333,46 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 		);
 		clue(`Is it in category ${question}?`);
 	}
+	const early = (await reply()).response;
+	assert.match(early.instructions, /call guess without speaking/);
+	assert.ok(
+		early.tools.some((tool: { name: string }) => tool.name === "guess"),
+	);
+	async function invoke(name: string, id: string) {
+		const messages = on(peer, "message");
+		try {
+			done({ type: "function_call", name, call_id: id });
+			const ack = await messages.next();
+			assert.ok(!ack.done);
+			assert.equal(JSON.parse(ack.value[0].toString()).item.call_id, id);
+			const next = await messages.next();
+			assert.ok(!next.done);
+			return JSON.parse(next.value[0].toString()).response;
+		} finally {
+			await messages.return?.();
+		}
+	}
+	await invoke("guess", "interrupted");
+	event("input_audio_buffer.speech_started");
+	event("input_audio_buffer.committed");
+	event("response.done", { response: { status: "cancelled" } });
+	assert.match(
+		(await receive(peer)).response.instructions,
+		/Clue 6 of at most 20/,
+	);
+	const guess = await invoke("guess", "early");
+	assert.match(guess.instructions, /one specific guess.*telling clue/);
+	assert.deepEqual(
+		guess.tools.map((tool: { name: string }) => tool.name),
+		["goodbye", "menu"],
+	);
+	clue("Is it a penguin?");
+	const confirmation = (await reply()).response;
+	assert.equal(confirmation.tool_choice, "required");
+	assert.match(confirmation.instructions, /phase is guess/);
+	const won = await invoke("yes", "correct");
+	assert.match(won.instructions, /half the credit.*Play again/);
+	done();
 	await reply();
 	done({ type: "function_call", name: "goodbye", call_id: "b" });
 	assert.equal((await once(client, "close"))[0], 1000);
