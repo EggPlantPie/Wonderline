@@ -107,7 +107,7 @@ export function handleStream(
 	}
 	async function say(line: string) {
 		if (!line || closed) return;
-		if (--remaining < 0) return stop(4429);
+		if (--remaining < 0) return stop(4412);
 		const current = new AbortController();
 		speech = current;
 		try {
