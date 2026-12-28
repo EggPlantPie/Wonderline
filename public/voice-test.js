@@ -45,10 +45,21 @@ function clear(session) {
 	session.sources.clear();
 	session.next = 0;
 }
+async function keepScreenAwake(session) {
+	if (!navigator.wakeLock || document.hidden) return;
+	try {
+		const lock = await navigator.wakeLock.request("screen");
+		if (active === session) session.screenLock = lock;
+		else await lock.release();
+	} catch {
+		// The platform may deny the request, for example when the battery is low.
+	}
+}
 function finish(message) {
 	if (!active) return;
 	const session = active;
 	active = null;
+	void session.screenLock?.release().catch(() => {});
 	clearTimeout(session.timeout);
 	stopMic(session);
 	clear(session);
@@ -140,6 +151,7 @@ async function begin(paid) {
 		next: 0,
 	};
 	active = session;
+	if (paid) void keepScreenAwake(session);
 	el("check").disabled = true;
 	el("start").disabled = true;
 	el("stop").hidden = false;
