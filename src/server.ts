@@ -10,7 +10,11 @@ import { type Config, ledger, realtimeModel } from "./budget.ts";
 import { type Brain, Game, welcome } from "./game.ts";
 import { handleStream, voiceApi } from "./media.ts";
 import { model } from "./model.ts";
-import { handleRealtime, openRealtime } from "./realtime.ts";
+import {
+	browserRealtimeMinutes,
+	handleRealtime,
+	openRealtime,
+} from "./realtime.ts";
 
 export function signed(
 	c: Config,
@@ -60,6 +64,8 @@ export function build(
 	realtime = openRealtime,
 ) {
 	const budget = ledger(db, c);
+	const nativeBrowser = c.browserModel === realtimeModel;
+	const browserMinutes = nativeBrowser ? browserRealtimeMinutes : c.minutes;
 	const admin = adminAuth(db, c);
 	const calls = new Map<string, Call>();
 	const sockets = new WebSocketServer({ noServer: true, maxPayload: 16384 });
@@ -109,11 +115,8 @@ export function build(
 						JSON.stringify({
 							available: c.browser,
 							model: c.browserModel,
-							minutes: c.minutes,
-							replyLimit:
-								c.browserModel === realtimeModel
-									? Math.min(c.requests, c.voiceLines)
-									: c.voiceLines,
+							minutes: browserMinutes,
+							replyLimit: nativeBrowser ? null : c.voiceLines,
 						}),
 					);
 				if (
@@ -245,28 +248,27 @@ export function build(
 						const id = randomUUID();
 						const timeout = setTimeout(
 							() => stop(4408),
-							c.minutes * 60000,
+							browserMinutes * 60000,
 						).unref();
 						function done(code: number) {
 							clearTimeout(timeout);
 							ws.close(code);
 						}
-						const stop =
-							c.browserModel === realtimeModel
-								? handleRealtime(ws, c, done, realtime)
-								: handleStream(
-										ws,
-										c,
-										{
-											sid: id,
-											game: new Game(),
-											brain: makeBrain(),
-											direct: true,
-										},
-										done,
-										api,
-										true,
-									);
+						const stop = nativeBrowser
+							? handleRealtime(ws, c, done, realtime)
+							: handleStream(
+									ws,
+									c,
+									{
+										sid: id,
+										game: new Game(),
+										brain: makeBrain(),
+										direct: true,
+									},
+									done,
+									api,
+									true,
+								);
 					} catch {
 						ws.close(4410);
 					}

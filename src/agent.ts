@@ -85,7 +85,12 @@ export async function agentCall(
 		if (model?.readyState !== 1 || model.bufferedAmount > 128000) return stop();
 		model.send(JSON.stringify(event));
 	}
-	const round = realtimeRound(c, call.game, send, stop);
+	const round = realtimeRound(
+		Math.min(c.requests, c.voiceLines),
+		call.game,
+		send,
+		stop,
+	);
 	// TAC owns Media Streams, session lifecycle, audio forwarding and barge-in.
 	// Wonderline alone creates turns and interprets the limited game controls.
 	class PipProvider extends OpenAIRealtimeProvider {

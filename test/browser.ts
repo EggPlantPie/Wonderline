@@ -144,7 +144,7 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 		MONTHLY_CENTS: "1",
 		DAILY_MINUTES: "1",
 		CALLS_PER_HOUR: "1",
-		CALL_MINUTES: "2",
+		CALL_MINUTES: "6",
 		MODEL_REQUESTS: "10",
 	});
 	assert.throws(() => config({ BROWSER_VOICE_MODEL: "unknown" }));
@@ -184,7 +184,7 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 		available: true,
 		model: "gpt-realtime-2.1-mini",
 		minutes: 2,
-		replyLimit: 10,
+		replyLimit: null,
 	});
 	async function connect(auth: object) {
 		const client = new WebSocket(`ws://${host}/browser-voice`, {
@@ -284,6 +284,25 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 	assert.match(JSON.stringify(events[1]), /You stumped me/);
 	assert.doesNotMatch(JSON.stringify(events), /change score/);
 	done();
+	await reply();
+	const replay = new Promise<void>((resolve) => {
+		const received = () => {
+			if (events.length !== 5) return;
+			peer.off("message", received);
+			resolve();
+		};
+		peer.on("message", received);
+	});
+	done({ type: "function_call", name: "yes", call_id: "replay" });
+	await replay;
+	assert.match(JSON.stringify(events[3]), /"call_id":"replay"/);
+	assert.match(JSON.stringify(events[4]), /Pip Quill/);
+	done();
+	// The replay can continue past the former ten-response limit.
+	for (let question = 0; question < 4; question++) {
+		assert.match((await reply()).response.instructions, /one new/);
+		done();
+	}
 	await reply();
 	done({ type: "function_call", name: "goodbye", call_id: "b" });
 	assert.equal((await once(client, "close"))[0], 1000);
