@@ -1,3 +1,6 @@
+# 0.5.8 · Longer browser voice tests
+- Increase the browser Realtime session limit from two to six minutes.
+
 # 0.5.7 · Keep the screen awake during browser voice tests
 - Request a screen wake lock while a paid browser voice test is active. Release it when the test ends.
 

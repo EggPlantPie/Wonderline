@@ -144,7 +144,7 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 		MONTHLY_CENTS: "1",
 		DAILY_MINUTES: "1",
 		CALLS_PER_HOUR: "1",
-		CALL_MINUTES: "6",
+		CALL_MINUTES: "3",
 		MODEL_REQUESTS: "10",
 	});
 	assert.throws(() => config({ BROWSER_VOICE_MODEL: "unknown" }));
@@ -183,7 +183,7 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 	assert.deepEqual(status, {
 		available: true,
 		model: "gpt-realtime-2.1-mini",
-		minutes: 2,
+		minutes: 6,
 		replyLimit: null,
 	});
 	async function connect(auth: object) {
