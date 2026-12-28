@@ -1,9 +1,10 @@
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import type { DatabaseSync } from "node:sqlite";
 import twilio from "twilio";
 import { type WebSocket, WebSocketServer } from "ws";
+import { adminAuth } from "./auth.ts";
 import { type Config, ledger, realtimeModel } from "./budget.ts";
 import { type Brain, Game, welcome } from "./game.ts";
 import { handleStream, voiceApi } from "./media.ts";
@@ -57,6 +58,7 @@ export function build(
 	realtime = openRealtime,
 ) {
 	const budget = ledger(db, c);
+	const admin = adminAuth(db, c);
 	const calls = new Map<string, Call>();
 	const sockets = new WebSocketServer({ noServer: true, maxPayload: 16384 });
 	function finish(ticket: string) {
@@ -113,6 +115,7 @@ export function build(
 					[
 						"/",
 						"/app.js",
+						"/admin.js",
 						"/game.js",
 						"/voice-test.html",
 						"/voice-test.js",
@@ -130,21 +133,26 @@ export function build(
 							: "text/javascript",
 					);
 			}
-			if (req.method !== "POST" || !c.enabled) return send(403);
+			const session = [
+				"/session",
+				"/session/status",
+				"/session/logout",
+			].includes(path);
+			if (req.method !== "POST" || (!c.enabled && !(session && c.browser)))
+				return send(403);
 			let raw = "";
 			req.setEncoding("utf8");
 			for await (const part of req) {
 				raw += part;
 				if (raw.length > 8192) return send(413);
 			}
+			if (session) return send(admin.session(req, res, raw));
 			if (path === "/admin" || path === "/call") {
-				const token = Buffer.from(req.headers.authorization ?? "");
-				const expected = Buffer.from(`Bearer ${c.secret}`);
-				if (
-					token.length !== expected.length ||
-					!timingSafeEqual(token, expected)
-				)
+				const bearer = req.headers.authorization;
+				if (bearer !== undefined && !bearer.startsWith("Bearer "))
 					return send(401);
+				const result = admin.authorize(req, bearer?.slice(7));
+				if (result !== 200) return send(result);
 				if (path === "/admin")
 					return send(
 						200,
@@ -203,16 +211,9 @@ export function build(
 					clearTimeout(authTimer);
 					try {
 						const auth = JSON.parse(data.toString());
-						const given = Buffer.from(
-							typeof auth?.token === "string" ? auth.token : "",
-						);
-						const expected = Buffer.from(c.secret);
-						if (
-							binary ||
-							given.length !== expected.length ||
-							!timingSafeEqual(expected, given)
-						)
-							return ws.close(4401);
+						if (binary) return ws.close(4401);
+						const result = admin.authorize(req, auth?.token, auth?.session);
+						if (result !== 200) return ws.close(result === 429 ? 4429 : 4401);
 						if (auth.checkOnly === true) {
 							ws.send(JSON.stringify(budget.browserAllowance()));
 							return ws.close(1000);

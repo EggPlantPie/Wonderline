@@ -13,6 +13,7 @@ button,input{width:100%;padding:13px 9px;border:1.5px solid #252248;border-radiu
 input{margin:8px 0 14px}button{background:#30265d;color:white;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.5}#stop{background:#ffbf75;color:#252248}progress{width:100%;accent-color:#503192;margin:8px 0}
 #allowance{background:#fff7e4;color:#252248}#balance{font-size:15px}#state{font-weight:600}#notice{font-size:15px;white-space:pre-line}
+#admin [hidden]{display:none}#admin form{display:grid;gap:10px}#admin #access{display:block;width:100%;margin:6px 0 0}#admin #remember-label{display:flex;align-items:center;gap:9px;min-height:44px;font-size:16px;cursor:pointer}#admin #remember{width:20px;height:20px;min-width:0;min-height:0;flex:none;margin:0;accent-color:#30265d}#admin small{font-weight:400}#admin #forget{background:#fff7e4;color:#252248;margin-bottom:14px}#admin-status{font-size:15px}
 </style>
 <header><b>☎ Wonderline</b><a href="/">Text game</a></header>
 <section>
@@ -30,10 +31,10 @@ button:disabled{opacity:.5}#stop{background:#ffbf75;color:#252248}progress{width
 <p id="notice">Checking whether voice sessions are enabled…</p>
 <div id="private" hidden>
 <p>Your microphone audio and game clues go to OpenAI. Pip’s voice is AI-generated. Use headphones and avoid personal details.</p>
-<label>Admin token<input type="password" id="access" autocomplete="off" placeholder="Never enter an OpenAI key"></label>
-<button id="allowance">Check test allowance · Free</button>
+<div id="admin"></div>
+<button id="allowance" disabled>Check test allowance · Free</button>
 <p id="balance" role="status"></p>
-<button id="start">Start paid voice test</button>
+<button id="start" disabled>Start paid voice test</button>
 </div>
 </section>
 <script type="module" src="/voice-test.js"></script>

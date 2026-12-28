@@ -1,6 +1,6 @@
 {
   "name": "wonderline",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node src/start.ts",
     "test": "node --import ./test/guard.mjs --test test/*.ts",
-    "check": "biome check src test public/app.js public/capture.js public/voice-test.js build.mjs && tsc --noEmit",
+    "check": "biome check src test public/app.js public/admin.js public/capture.js public/voice-test.js build.mjs && tsc --noEmit",
     "build": "node build.mjs",
     "prestart": "npm run build"
   },
