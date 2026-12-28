@@ -1,3 +1,7 @@
+# Unreleased
+- Let browser Realtime Pip guess when confident, with 20 questions as the ceiling. Phone limits are unchanged.
+- Give browser Realtime Pip a dry sense of humour, a silent crystal ball rival and distinct opening, reveal and replay dialogue.
+
 # 0.5.8 · Longer browser voice tests
 - Increase the browser Realtime session limit from two to six minutes.
 

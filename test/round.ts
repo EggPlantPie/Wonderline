@@ -20,3 +20,19 @@ test("a capped phone round plays the greeting and then reports its reply limit",
 	assert.equal(responses.length, 1);
 	assert.deepEqual(codes, [4412]);
 });
+
+test("phone clue turns do not offer browser early guesses", async () => {
+	const responses: object[] = [];
+	const round = realtimeRound(
+		10,
+		new Game(),
+		(event) => responses.push(event),
+		() => assert.fail("Unexpected stop"),
+	);
+	round.start();
+	await round.done({ status: "completed", output: [{ type: "message" }] });
+	round.commit();
+	const clue = JSON.stringify(responses[1]);
+	assert.match(clue, /No guess yet/);
+	assert.doesNotMatch(clue, /call guess|"name":"guess"|silent rival/);
+});
