@@ -27,7 +27,7 @@ type Control = keyof typeof controls;
 
 export function realtimeSession(
 	format: { type: string; rate?: number },
-	maxOutputTokens = 256,
+	maxOutputTokens: number | "inf" = 256,
 ) {
 	return {
 		type: "realtime",
@@ -325,8 +325,8 @@ export function handleRealtime(
 	ai.on("open", () =>
 		send({
 			type: "session.update",
-			// Realtime counts generated audio and reasoning against this ceiling.
-			session: realtimeSession(format, 1024),
+			// Use the model’s output limit for browser voice.
+			session: realtimeSession(format, "inf"),
 		}),
 	);
 	ai.on("message", async (data) => {
