@@ -28,3 +28,5 @@ Test the local mic check, cancellation, denied permission and playback on iPhone
 Use isolated fixtures over HTTPS. Check both password boundaries (nine and ten characters), wrong passwords and the failed-attempt limit. With Remember me off, reload the page and expect a new login. With it on, restart the browser and check access on both private pages. Sign out, refresh and confirm that the private actions are locked. Verify expired and revoked sessions cannot start a browser test or request calls. Signing in and out must leave reservations unchanged.
 
 Verify that the Realtime browser page shows a two-minute session and allows a replay beyond ten responses. Verify the browser prompt reaches question 20 before asking for a guess. Check that a clarification or duplicate question leaves the clue count unchanged. The phone path continues to enforce its response cap.
+
+On a supported iPhone, set a short Auto-Lock timer and start a browser voice test. Leave the page visible and confirm the screen stays awake past the usual lock time. End the test and check that Auto-Lock resumes. Also check that a denied wake lock does not prevent voice testing.

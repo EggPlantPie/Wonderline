@@ -1,3 +1,6 @@
+# 0.5.7 · Keep the screen awake during browser voice tests
+- Request a screen wake lock while a paid browser voice test is active. Release it when the test ends.
+
 # 0.5.6 · Browser Mindreader clues
 - Raise the browser round maximum to 20 clue questions with the existing two-minute timer. Prompt Pip to separate plausible answers, handle uncertainty and repeat unclear questions without advancing the count.
 
