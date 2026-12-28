@@ -4,10 +4,11 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { DatabaseSync } from "node:sqlite";
 import twilio from "twilio";
 import { type WebSocket, WebSocketServer } from "ws";
-import { type Config, ledger } from "./budget.ts";
+import { type Config, ledger, realtimeModel } from "./budget.ts";
 import { type Brain, Game, welcome } from "./game.ts";
 import { handleStream, voiceApi } from "./media.ts";
 import { model } from "./model.ts";
+import { handleRealtime, openRealtime } from "./realtime.ts";
 
 export function signed(
 	c: Config,
@@ -53,6 +54,7 @@ export function build(
 	version: object,
 	makeBrain = () => model(c.key, c.name, c.requests),
 	api = voiceApi,
+	realtime = openRealtime,
 ) {
 	const budget = ledger(db, c);
 	const calls = new Map<string, Call>();
@@ -102,6 +104,7 @@ export function build(
 						200,
 						JSON.stringify({
 							available: c.browser,
+							model: c.browserModel,
 							minutes: c.minutes,
 							cents: c.rate * c.minutes,
 						}),
@@ -206,29 +209,43 @@ export function build(
 						const expected = Buffer.from(c.secret);
 						if (
 							binary ||
-							auth.confirm !== true ||
 							given.length !== expected.length ||
 							!timingSafeEqual(expected, given)
 						)
 							return ws.close(4401);
+						if (auth.checkOnly === true) {
+							ws.send(JSON.stringify(budget.browserAllowance()));
+							return ws.close(1000);
+						}
+						if (auth.confirm !== true) return ws.close(4401);
+						if (auth.model !== c.browserModel) return ws.close(4409);
 						const id = randomUUID();
 						if (!budget.reserveBrowser(id)) return ws.close(4429);
 						const timeout = setTimeout(
 							() => stop(4408),
 							c.minutes * 60000,
 						).unref();
-						const stop = handleStream(
-							ws,
-							c,
-							{ sid: id, game: new Game(), brain: makeBrain(), direct: true },
-							(code) => {
-								clearTimeout(timeout);
-								budget.finish(id);
-								ws.close(code);
-							},
-							api,
-							true,
-						);
+						function done(code: number) {
+							clearTimeout(timeout);
+							budget.finish(id);
+							ws.close(code);
+						}
+						const stop =
+							c.browserModel === realtimeModel
+								? handleRealtime(ws, c, done, realtime)
+								: handleStream(
+										ws,
+										c,
+										{
+											sid: id,
+											game: new Game(),
+											brain: makeBrain(),
+											direct: true,
+										},
+										done,
+										api,
+										true,
+									);
 					} catch {
 						ws.close(4410);
 					}

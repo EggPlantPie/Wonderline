@@ -4,11 +4,18 @@ const access = el("access");
 let active;
 let charge;
 let limit;
+let model;
 fetch("/voice-status")
 	.then((response) => response.json())
 	.then((info) => {
 		limit = info.minutes;
-		charge = `Up to ${info.minutes} minutes. Estimated budget reservation US$${(info.cents / 100).toFixed(2)}. Actual OpenAI charges vary.`;
+		model = info.model;
+		if (!["standard", "gpt-realtime-2.1-mini"].includes(model)) throw Error();
+		const label =
+			model === "standard"
+				? "Standard voice"
+				: `Realtime Mini · Marin · 24 kHz\nModel: ${model}`;
+		charge = `${label}. Up to ${info.minutes} minutes. Estimated budget reservation US$${(info.cents / 100).toFixed(2)}. Actual OpenAI charges vary.`;
 		el("notice").textContent = info.available
 			? charge
 			: "OpenAI voice is off. You can still check your sound or play the text game.";
@@ -41,16 +48,26 @@ function finish(message) {
 	el("stop").hidden = true;
 	el("check").disabled = false;
 	el("start").disabled = false;
+	el("allowance").disabled = false;
 }
 function play(session, bytes) {
 	const context = session.context;
-	const buffer = context.createBuffer(1, bytes.length, 8000);
+	const buffer = context.createBuffer(
+		1,
+		session.pcm ? bytes.length / 2 : bytes.length,
+		session.pcm ? 24000 : 8000,
+	);
 	const channel = buffer.getChannelData(0);
-	for (let i = 0; i < bytes.length; i++) {
-		const x = bytes[i] ^ 255;
-		const magnitude = (((x & 15) * 8 + 132) << ((x >> 4) & 7)) - 132;
-		channel[i] = (x & 128 ? -magnitude : magnitude) / 32768;
-	}
+	if (session.pcm) {
+		const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+		for (let i = 0; i < channel.length; i++)
+			channel[i] = view.getInt16(i * 2, true) / 32768;
+	} else
+		for (let i = 0; i < bytes.length; i++) {
+			const x = bytes[i] ^ 255;
+			const magnitude = (((x & 15) * 8 + 132) << ((x >> 4) & 7)) - 132;
+			channel[i] = (x & 128 ? -magnitude : magnitude) / 32768;
+		}
 	const source = context.createBufferSource();
 	session.sources.add(source);
 	source.buffer = buffer;
@@ -68,7 +85,7 @@ function connect(session, token) {
 	state.textContent = "Connecting to Pip…";
 	socket.onopen = () => {
 		if (session === active)
-			socket.send(JSON.stringify({ token, confirm: true }));
+			socket.send(JSON.stringify({ token, confirm: true, model }));
 		token = "";
 	};
 	socket.onmessage = ({ data }) => {
@@ -86,6 +103,7 @@ function connect(session, token) {
 			{
 				1000: "Voice test ended.",
 				4401: "Check your admin token.",
+				4409: "Voice settings changed. Reload this page.",
 				4429: "Session or usage limit reached.",
 				4408: "Time limit reached.",
 			}[code] ??
@@ -93,24 +111,59 @@ function connect(session, token) {
 		);
 	};
 }
+function readToken() {
+	const token = access.value.trim();
+	if (token.length >= 32 && !token.startsWith("sk-")) return token;
+	access.value = "";
+	access.focus();
+	access.placeholder = "Use your admin token (32+ characters)";
+	return "";
+}
+el("allowance").onclick = () => {
+	if (active) return;
+	const token = readToken();
+	if (!token) return;
+	const balance = el("balance");
+	balance.textContent = "Checking allowance…";
+	const socket = new WebSocket(`wss://${location.host}/browser-voice`);
+	el("allowance").disabled = true;
+	const timeout = setTimeout(() => socket.close(), 10000);
+	let received = false;
+	socket.onopen = () => socket.send(JSON.stringify({ token, checkOnly: true }));
+	socket.onmessage = ({ data }) => {
+		const info = JSON.parse(data);
+		received = true;
+		if (active) return;
+		balance.textContent = `Sessions left within daily and monthly limits: ${info.remaining}.${info.busy ? " Hourly or concurrent limit reached. Try later." : ""}`;
+	};
+	socket.onclose = ({ code }) => {
+		clearTimeout(timeout);
+		if (active) return;
+		el("allowance").disabled = false;
+		if (!received)
+			balance.textContent =
+				code === 4401 ? "Check your admin token." : "Couldn’t check allowance.";
+	};
+};
 async function begin(paid) {
 	if (active) return;
-	const token = paid ? access.value.trim() : "";
+	const token = paid ? readToken() : "";
 	if (paid) {
-		if (token.length < 32 || token.startsWith("sk-")) {
-			access.value = "";
-			access.focus();
-			access.placeholder = "Use your admin token (32+ characters)";
-			return;
-		}
+		if (!token) return;
 		if (!confirm(`${charge} Send microphone audio to OpenAI and start now?`))
 			return;
 		access.value = "";
 	}
-	const session = { sources: new Set(), next: 0 };
+	const session = {
+		pcm: paid && model === "gpt-realtime-2.1-mini",
+		sources: new Set(),
+		next: 0,
+	};
 	active = session;
 	el("check").disabled = true;
 	el("start").disabled = true;
+	el("allowance").disabled = true;
+	el("balance").textContent = "";
 	el("stop").hidden = false;
 	el("stop").scrollIntoView({ block: "nearest" });
 	state.textContent = "Waiting for microphone access…";
@@ -136,7 +189,9 @@ async function begin(paid) {
 			return;
 		}
 		const mic = context.createMediaStreamSource(session.stream);
-		const capture = new AudioWorkletNode(context, "phone-capture");
+		const capture = new AudioWorkletNode(context, "phone-capture", {
+			processorOptions: { pcm: session.pcm },
+		});
 		session.capture = capture;
 		mic.connect(capture);
 		capture.connect(context.destination);

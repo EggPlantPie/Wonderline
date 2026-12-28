@@ -1,3 +1,7 @@
+# 0.4.0 · Realtime 2.1 Mini browser experiment
+- Default to gpt-realtime-2.1-mini with minimal reasoning effort and native 24 kHz speech from Marin for authenticated browser tests. Keep the standard pipeline selectable and leave Twilio and local checks unchanged.
+- Add an authenticated allowance check, reject stale model confirmations and test the Realtime session with a loopback provider. Live voice quality and access still need testing.
+
 # 0.3.0 · Browser voice test
 - Check your microphone and speaker locally, or use a protected OpenAI voice session after setup. Telephone testing stays independent.
 

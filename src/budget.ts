@@ -1,5 +1,7 @@
 import { createHmac } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+export const realtimeModel = "gpt-realtime-2.1-mini";
+
 export function config(e: NodeJS.ProcessEnv) {
 	function num(name: string, value: number, max = 100000) {
 		const n = Number(e[name] || value);
@@ -10,7 +12,11 @@ export function config(e: NodeJS.ProcessEnv) {
 	const transport = e.VOICE_TRANSPORT || "streams";
 	if (transport !== "streams" && transport !== "relay")
 		throw Error("Invalid VOICE_TRANSPORT");
+	const browserModel = e.BROWSER_VOICE_MODEL || realtimeModel;
+	if (browserModel !== "standard" && browserModel !== realtimeModel)
+		throw Error("Invalid BROWSER_VOICE_MODEL");
 	const c = {
+		browserModel,
 		transport,
 		voiceLines: num("VOICE_LINES", 24, 60),
 		browser: e.BROWSER_VOICE_ENABLED === "true",
@@ -74,25 +80,35 @@ export function ledger(db: DatabaseSync, c: Config) {
 				Date.parse(`${date.slice(0, 7)}-01`),
 			) as { minutes: number; cents: number };
 	}
+	function identity(phone: string) {
+		return createHmac("sha256", c.secret).update(phone).digest("hex");
+	}
+	const cost = c.minutes * c.rate;
+	function allowance(who: string, now: number) {
+		const used = totals(now);
+		const counts = db
+			.prepare(
+				"SELECT count(*) FILTER(WHERE until>?) active,count(*) FILTER(WHERE who=? AND at>?) recent FROM calls",
+			)
+			.get(now, who, now - 3600000) as { active: number; recent: number };
+		return {
+			remaining: Math.max(
+				0,
+				Math.min(
+					Math.floor((c.daily - used.minutes) / c.minutes),
+					Math.floor((c.monthly - used.cents) / cost),
+				),
+			),
+			busy: counts.active >= c.concurrency || counts.recent >= c.hourly,
+		};
+	}
 	function allocate(id: string, phone: string, now: number) {
-		const who = createHmac("sha256", c.secret).update(phone).digest("hex");
+		const who = identity(phone);
 		db.exec("BEGIN IMMEDIATE");
 		try {
 			db.prepare("DELETE FROM calls WHERE at<?").run(now - 32 * 86400000);
-			const used = totals(now);
-			const counts = db
-				.prepare(
-					"SELECT count(*) FILTER(WHERE until>?) active,count(*) FILTER(WHERE who=? AND at>?) recent FROM calls",
-				)
-				.get(now, who, now - 3600000) as { active: number; recent: number };
-			const cost = c.minutes * c.rate;
-			if (
-				counts.active >= c.concurrency ||
-				counts.recent >= c.hourly ||
-				used.minutes + c.minutes > c.daily ||
-				used.cents + cost > c.monthly
-			)
-				return false;
+			const { remaining, busy } = allowance(who, now);
+			if (!remaining || busy) return false;
 			return (
 				db
 					.prepare("INSERT OR IGNORE INTO calls VALUES(?,?,?,?,?,?)")
@@ -106,6 +122,7 @@ export function ledger(db: DatabaseSync, c: Config) {
 	return {
 		reserve: (id: string, phone: string, now = Date.now()) =>
 			c.enabled && c.phones.includes(phone) && allocate(id, phone, now),
+		browserAllowance: () => allowance(identity("browser"), Date.now()),
 		reserveBrowser: (id: string) =>
 			c.browser && allocate(id, "browser", Date.now()),
 		totals,
