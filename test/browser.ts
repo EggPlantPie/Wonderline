@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
+import { on, once } from "node:events";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import WebSocket, { WebSocketServer } from "ws";
@@ -257,10 +257,33 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 		event("input_audio_buffer.committed");
 		return receive(peer);
 	}
-	for (let n = 0; n < 4; n++) {
-		const next = n === 0 ? await receive(peer) : await reply();
-		assert.match(next.response.instructions, /one new/);
-		done();
+	function clue(transcript: string) {
+		done({ type: "message", content: [{ type: "output_audio", transcript }] });
+	}
+	const first = await receive(peer);
+	assert.match(first.response.instructions, /eliminate many plausible options/);
+	assert.match(first.response.instructions, /Clue 2 of at most 20/);
+	clue("I heard you.");
+	assert.match((await reply()).response.instructions, /Clue 2 of at most 20/);
+	const repeated = on(peer, "message");
+	done({ type: "function_call", name: "repeat", call_id: "repeat-test" });
+	const ack = await repeated.next();
+	assert.ok(!ack.done);
+	assert.match(ack.value[0].toString(), /"call_id":"repeat-test"/);
+	const repeatLine = await repeated.next();
+	assert.ok(!repeatLine.done);
+	assert.match(repeatLine.value[0].toString(), /Is it alive, or was it once/);
+	await repeated.return?.();
+	clue("Is it alive, or was it once?");
+	assert.match((await reply()).response.instructions, /Clue 2 of at most 20/);
+	clue("Is it alive, or was it once?");
+	// The opening already asked this question. It must not count twice.
+	for (let n = 2; n <= 20; n++) {
+		assert.match(
+			(await reply()).response.instructions,
+			new RegExp(`Clue ${n} of at most 20`),
+		);
+		clue(`Does it fit trait ${n}?`);
 	}
 	assert.match((await reply()).response.instructions, /one specific guess/);
 	done();
@@ -299,9 +322,12 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 	assert.match(JSON.stringify(events[4]), /Pip Quill/);
 	done();
 	// The replay can continue past the former ten-response limit.
-	for (let question = 0; question < 4; question++) {
-		assert.match((await reply()).response.instructions, /one new/);
-		done();
+	for (let question = 2; question <= 5; question++) {
+		assert.match(
+			(await reply()).response.instructions,
+			new RegExp(`Clue ${question} of at most 20`),
+		);
+		clue(`Is it in category ${question}?`);
 	}
 	await reply();
 	done({ type: "function_call", name: "goodbye", call_id: "b" });

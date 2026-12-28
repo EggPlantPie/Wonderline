@@ -1,3 +1,6 @@
+# 0.5.6 · Browser Mindreader clues
+- Raise the browser round maximum to 20 clue questions with the existing two-minute timer. Prompt Pip to separate plausible answers, handle uncertainty and repeat unclear questions without advancing the count.
+
 # 0.5.5 · Two-minute browser Realtime tests
 - Replace the Realtime browser reply-count cap with a two-minute session timer. Allow replay within that time.
 
