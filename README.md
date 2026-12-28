@@ -1,5 +1,5 @@
 # Wonderline
-A phone arcade for fictional AI characters. Version 0.3.0 is a Phase 1 prototype. Extension 101 is playable offline. No production phone service is connected.
+A phone arcade for fictional AI characters. Version 0.4.0 is a Phase 1 prototype. Extension 101 is playable offline. No production phone service is connected.
 
 ## Voice options
 The default phone transport is Twilio bidirectional Media Streams with OpenAI Realtime transcription, the Mindreader text engine and streaming speech synthesis. ConversationRelay is optional. Set VOICE_TRANSPORT=relay only after confirming access and reviewing costs. Both transports require a hosted server, a voice number and approved provider configuration. Trial access to Streams is unverified. Calling stays disabled by default.
@@ -16,4 +16,4 @@ See [setup and approvals](DEPLOYMENT.md), [costs](COSTS.md), [testing](TESTING.m
 [MIT](LICENSE)
 
 ## Browser voice
-Open /voice-test on HTTPS for a free three-second microphone and speaker check. It works without credentials or a telephone number. Authenticated OpenAI testing is a separate, chargeable option. See [browser setup](DEPLOYMENT.md#browser-voice-without-twilio). Never enter an API key into Wonderline.
+Open /voice-test on HTTPS for a free three-second microphone and speaker check. It works without credentials or a telephone number. Authenticated testing uses OpenAI Realtime Mini with the Marin voice at 24 kHz. Check the test allowance for free before starting a paid session. See [browser setup](DEPLOYMENT.md#browser-voice-without-twilio). Never enter an API key into Wonderline.

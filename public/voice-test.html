@@ -12,7 +12,7 @@ h1,h2{font:bold 30px Georgia;margin:4px 0}p{margin:10px 0 16px}
 button,input{width:100%;padding:13px 9px;border:1.5px solid #252248;border-radius:14px;font:inherit}
 input{margin:8px 0 14px}button{background:#30265d;color:white;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.5}#stop{background:#ffbf75;color:#252248}progress{width:100%;accent-color:#503192;margin:8px 0}
-#state{font-weight:600}#notice{font-size:15px}
+#allowance{background:#fff7e4;color:#252248}#balance{font-size:15px}#state{font-weight:600}#notice{font-size:15px}
 </style>
 <header><b>☎ Wonderline</b><a href="/">Text game</a></header>
 <section>
@@ -31,6 +31,8 @@ button:disabled{opacity:.5}#stop{background:#ffbf75;color:#252248}progress{width
 <div id="private" hidden>
 <p>Your microphone audio and game clues go to OpenAI. Pip’s voice is AI-generated. Use headphones and avoid personal details.</p>
 <label>Admin token<input type="password" id="access" autocomplete="off" placeholder="Never enter an OpenAI key"></label>
+<button id="allowance">Check test allowance · Free</button>
+<p id="balance" role="status"></p>
 <button id="start">Start paid voice test</button>
 </div>
 </section>
