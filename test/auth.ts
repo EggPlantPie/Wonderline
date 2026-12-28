@@ -103,10 +103,8 @@ test("remembered admin sessions expire, survive restarts and revoke on logout or
 		headers: { Cookie: cookie },
 	});
 	await once(socket, "open");
-	socket.send(JSON.stringify({ checkOnly: true }));
-	assert.ok(
-		JSON.parse((await once(socket, "message"))[0].toString()).remaining > 0,
-	);
+	socket.send(JSON.stringify({ confirm: true, model: "stale" }));
+	assert.equal((await once(socket, "close"))[0], 4409);
 	const out = await post("/session/logout", cookie);
 	assert.match(out.headers.get("set-cookie") ?? "", /Max-Age=0/);
 	assert.equal((await post("/session/status", cookie)).status, 401);
