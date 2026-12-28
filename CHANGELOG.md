@@ -1,3 +1,6 @@
+# 0.5.4 · Browser reply length
+- Raise the browser Realtime output ceiling to 1,024 tokens after production attempts ended with `max_output_tokens`. Keep the short-dialogue prompts and per-test limits.
+
 # 0.5.3 · Browser voice diagnostics
 - Record safe Realtime disconnect diagnostics, including client and upstream WebSocket close codes, upstream handshake HTTP status and known OpenAI error codes.
 
