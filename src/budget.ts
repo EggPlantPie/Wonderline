@@ -40,11 +40,14 @@ export function config(e: NodeJS.ProcessEnv) {
 		hourly: num("CALLS_PER_HOUR", 2),
 	};
 	if (
+		(c.browser || c.enabled) &&
+		(Array.from(c.secret.trim()).length < 10 || c.secret === c.key)
+	)
+		throw Error("Use a separate admin password of at least 10 characters");
+	if (
 		c.browser &&
 		(!/^https:\/\/[a-z0-9.-]+$/.test(c.origin) ||
 			!c.key ||
-			c.secret.length < 32 ||
-			c.secret === c.key ||
 			!e.DB_PATH?.startsWith("/") ||
 			!e.RESERVE_CENTS_PER_MINUTE)
 	)
@@ -55,7 +58,6 @@ export function config(e: NodeJS.ProcessEnv) {
 			!c.key ||
 			!c.account ||
 			!c.token ||
-			c.secret.length < 32 ||
 			!c.phones.length ||
 			![c.from, ...c.phones].every((x) => /^\+[1-9]\d{7,14}$/.test(x)) ||
 			!e.DB_PATH ||

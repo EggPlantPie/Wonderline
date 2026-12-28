@@ -33,7 +33,8 @@ el("form").onsubmit = (e) => {
 };
 for (const button of document.querySelectorAll("nav button"))
 	button.onclick = () => turn(button.textContent);
-if (el("#auth")) {
+if (el("#admin")) {
+	let admin;
 	const status = el("#status");
 	const deploy = el("#deploy");
 	async function checkServer() {
@@ -58,6 +59,16 @@ if (el("#auth")) {
 				`Started ${new Date(info.started).toLocaleString()}`,
 			);
 			el("#tools").hidden = info.callingEnabled !== true;
+			if (info.callingEnabled === true) {
+				const { setupAdmin } = await import("/admin.js");
+				admin = setupAdmin((ok) => {
+					el("#panel").hidden = true;
+					status.textContent = "";
+					select.replaceChildren();
+					el("#dial").removeAttribute("href");
+					if (ok) unlock();
+				});
+			}
 		} catch {
 			deploy.textContent =
 				"Server check failed. You can still play the text rehearsal.";
@@ -69,18 +80,20 @@ if (el("#auth")) {
 		const response = await fetch(path, {
 			method: "POST",
 			headers: {
-				Authorization: `Bearer ${el("#auth").value}`,
 				"Content-Type": "application/json",
+				...admin.headers(),
 			},
 			body: JSON.stringify(body),
 		});
+		if (response.status === 401) admin.expired();
 		if (!response.ok) throw Error("Unavailable");
 		return response.json();
 	}
-	el("#login").onclick = async () => {
+	async function unlock() {
 		el("#panel").hidden = true;
 		try {
 			const data = await request("/admin", {});
+			if (!admin.signedIn) return;
 			select.replaceChildren(
 				...data.destinations.map((n, i) => new Option(n, i)),
 			);
@@ -95,7 +108,7 @@ if (el("#auth")) {
 		} catch {
 			status.textContent = "Phone tests disabled or sign-in failed.";
 		}
-	};
+	}
 	el("#call").onclick = async () => {
 		if (
 			!confirm(

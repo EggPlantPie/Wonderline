@@ -18,3 +18,6 @@ Pending checks include live provider signatures, voice latency, Safari, storage 
 
 ## Browser voice
 Test the local mic check, cancellation, denied permission and playback on iPhone Safari over HTTPS. In disabled mode confirm no paid controls and no audio sent off-device. With mocks verify origin, authentication, consent, limits, bidirectional audio and shutdown. Confirm the page and consent dialog both show gpt-realtime-2.1-mini with Marin at 24 kHz. Check allowance before and after a session. Checking alone must leave the count unchanged and never open the mic. Test the standard fallback separately with mocks. After approval, test actual OpenAI responses with headphones, interrupt a prompt, then say goodbye. Confirm the microphone turns off and phone access stays disabled.
+
+## Sign-in
+Use isolated fixtures over HTTPS. Check both password boundaries (nine and ten characters), wrong passwords and the failed-attempt limit. With Remember me off, reload the page and expect a new login. With it on, restart the browser and check access on both private pages. Sign out, refresh and confirm that the private actions are locked. Verify expired and revoked sessions cannot check allowance or request calls. Signing in and out must leave reservations unchanged.

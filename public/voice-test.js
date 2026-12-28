@@ -1,6 +1,8 @@
+import { setupAdmin } from "/admin.js";
+
 const el = (id) => document.getElementById(id);
 const state = el("state");
-const access = el("access");
+let admin;
 let active;
 let charge;
 let limit;
@@ -20,6 +22,13 @@ fetch("/voice-status")
 			? charge
 			: "OpenAI voice is off. You can still check your sound or play the text game.";
 		el("private").hidden = !info.available;
+		if (info.available)
+			admin = setupAdmin((ok) => {
+				if (!ok && active?.paid) finish("Signed out. Microphone off.");
+				el("start").disabled = !ok || !!active;
+				el("allowance").disabled = !ok || !!active;
+				if (!ok) el("balance").textContent = "";
+			});
 	})
 	.catch(() => {
 		el("notice").textContent = "Couldn’t check the server. Try again later.";
@@ -47,8 +56,8 @@ function finish(message) {
 	el("level").value = 0;
 	el("stop").hidden = true;
 	el("check").disabled = false;
-	el("start").disabled = false;
-	el("allowance").disabled = false;
+	el("start").disabled = !admin?.signedIn;
+	el("allowance").disabled = !admin?.signedIn;
 }
 function play(session, bytes) {
 	const context = session.context;
@@ -78,15 +87,16 @@ function play(session, bytes) {
 	session.next = start + buffer.duration;
 	return source;
 }
-function connect(session, token) {
+function connect(session) {
 	const socket = new WebSocket(`wss://${location.host}/browser-voice`);
 	session.socket = socket;
 	socket.binaryType = "arraybuffer";
 	state.textContent = "Connecting to Pip…";
 	socket.onopen = () => {
 		if (session === active)
-			socket.send(JSON.stringify({ token, confirm: true, model }));
-		token = "";
+			socket.send(
+				JSON.stringify({ confirm: true, model, session: admin.temporary }),
+			);
 	};
 	socket.onmessage = ({ data }) => {
 		if (active !== session) return;
@@ -99,10 +109,11 @@ function connect(session, token) {
 	};
 	socket.onclose = ({ code }) => {
 		if (active !== session) return;
+		if (code === 4401) admin.expired();
 		finish(
 			{
 				1000: "Voice test ended.",
-				4401: "Check your admin token.",
+				4401: "Please sign in again.",
 				4409: "Voice settings changed. Reload this page.",
 				4429: "Session or usage limit reached.",
 				4408: "Time limit reached.",
@@ -111,50 +122,41 @@ function connect(session, token) {
 		);
 	};
 }
-function readToken() {
-	const token = access.value.trim();
-	if (token.length >= 32 && !token.startsWith("sk-")) return token;
-	access.value = "";
-	access.focus();
-	access.placeholder = "Use your admin token (32+ characters)";
-	return "";
-}
 el("allowance").onclick = () => {
-	if (active) return;
-	const token = readToken();
-	if (!token) return;
+	if (active || !admin?.signedIn) return;
 	const balance = el("balance");
 	balance.textContent = "Checking allowance…";
 	const socket = new WebSocket(`wss://${location.host}/browser-voice`);
 	el("allowance").disabled = true;
 	const timeout = setTimeout(() => socket.close(), 10000);
 	let received = false;
-	socket.onopen = () => socket.send(JSON.stringify({ token, checkOnly: true }));
+	socket.onopen = () =>
+		socket.send(JSON.stringify({ checkOnly: true, session: admin.temporary }));
 	socket.onmessage = ({ data }) => {
 		const info = JSON.parse(data);
 		received = true;
-		if (active) return;
+		if (active || !admin.signedIn) return;
 		balance.textContent = `Sessions left within daily and monthly limits: ${info.remaining}.${info.busy ? " Hourly or concurrent limit reached. Try later." : ""}`;
 	};
 	socket.onclose = ({ code }) => {
 		clearTimeout(timeout);
 		if (active) return;
-		el("allowance").disabled = false;
-		if (!received)
-			balance.textContent =
-				code === 4401 ? "Check your admin token." : "Couldn’t check allowance.";
+		el("allowance").disabled = !admin?.signedIn;
+		if (code === 4401) return admin.expired();
+		if (!received && admin.signedIn)
+			balance.textContent = "Couldn’t check allowance.";
 	};
 };
 async function begin(paid) {
 	if (active) return;
-	const token = paid ? readToken() : "";
+
 	if (paid) {
-		if (!token) return;
+		if (!admin?.signedIn) return;
 		if (!confirm(`${charge} Send microphone audio to OpenAI and start now?`))
 			return;
-		access.value = "";
 	}
 	const session = {
+		paid,
 		pcm: paid && model === "gpt-realtime-2.1-mini",
 		sources: new Set(),
 		next: 0,
@@ -223,7 +225,7 @@ async function begin(paid) {
 			session.timeout = setTimeout(() => {
 				if (active === session) finish("Voice session timed out.");
 			}, limit * 60000);
-			connect(session, token);
+			connect(session);
 		} else {
 			state.textContent = "Speak now · 3 seconds";
 			session.timeout = setTimeout(() => {

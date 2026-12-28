@@ -1,3 +1,7 @@
+# 0.4.1 · Admin sign-in
+- Accept admin passwords of 10 or more characters and rate-limit failed password attempts.
+- Add optional seven-day sign-in and sign-out across private tests. Unchecked sign-ins stay in page memory for up to one hour. Paid actions still require confirmation.
+
 # 0.4.0 · Realtime 2.1 Mini browser experiment
 - Default to gpt-realtime-2.1-mini with minimal reasoning effort and native 24 kHz speech from Marin for authenticated browser tests. Keep the standard pipeline selectable and leave Twilio and local checks unchanged.
 - Add an authenticated allowance check, reject stale model confirmations and test the Realtime session with a loopback provider. Live voice quality and access still need testing.
