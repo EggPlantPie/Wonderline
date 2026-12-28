@@ -1,5 +1,5 @@
 # Wonderline
-A phone arcade for fictional AI characters. Version 0.5.5 is a Phase 1 prototype. Extension 101 is playable offline. No production phone service is connected.
+A phone arcade for fictional AI characters. Version 0.5.6 is a Phase 1 prototype. Extension 101 is playable offline. No production phone service is connected.
 
 ## Voice options
 Calling is disabled by default. All phone modes need a hosted server, a voice number and approved provider access. Trial access to bidirectional Media Streams is unverified.

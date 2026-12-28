@@ -14,6 +14,7 @@ export function openRealtime(
 }
 
 export const browserRealtimeMinutes = 2;
+const browserQuestionLimit = 20;
 
 const format = { type: "audio/pcm", rate: 24000 };
 const persona =
@@ -55,7 +56,12 @@ export function realtimeSession(
 
 type Reply = {
 	status: string;
-	output: { type: string; name: Control; call_id: string }[];
+	output: {
+		type: string;
+		name: Control;
+		call_id: string;
+		content?: { type: string; transcript?: string }[];
+	}[];
 };
 
 export function realtimeRound(
@@ -63,12 +69,31 @@ export function realtimeRound(
 	game: Game,
 	send: (event: Record<string, unknown>) => void,
 	stop: (code?: number) => void,
+	questionLimit = 5,
 ) {
 	let pending = false,
 		interrupted = false;
 	let queued: (() => void) | undefined;
 	let remaining = replyLimit;
 	let questions = 0;
+	let lastClue = "";
+	const askedClues = new Set<string>();
+	const adaptive = questionLimit === browserQuestionLimit;
+	function rememberClue(clue: string) {
+		const key = clue
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, " ")
+			.trim();
+		if (!key || askedClues.has(key)) return;
+		askedClues.add(key);
+		lastClue = clue;
+		questions++;
+	}
+	function resetClues() {
+		questions = 0;
+		askedClues.clear();
+		rememberClue(game.question);
+	}
 	let allowed: Control[] = [];
 	function respond(prompt: string, actions: Control[] = [], required = false) {
 		if (remaining !== undefined && remaining-- <= 0) return stop(4412);
@@ -98,8 +123,9 @@ export function realtimeRound(
 	}
 	function start(direct = true) {
 		if (!direct) return read(welcome);
-		questions = 1;
-		read(`Welcome to Wonderline. I'm a fictional AI. ${game.start()}`);
+		const opening = game.start();
+		resetClues();
+		read(`Welcome to Wonderline. I'm a fictional AI. ${opening}`);
 	}
 	function turn() {
 		if (game.phase !== "ask") {
@@ -110,12 +136,16 @@ export function realtimeRound(
 			);
 		} else {
 			const task =
-				questions >= 5
+				questions >= questionLimit
 					? "Make one specific guess from this round's clues. Ask if you got it right."
-					: "Ask one new, concise yes or no question to narrow down the person, animal or thing. No guess yet. Accept uncertainty.";
+					: adaptive
+						? `Clue ${questions + 1} of at most ${questionLimit}. Ask one new, concise yes or no question, ending with a question mark. Use only clues from this round. Privately consider several plausible answers. Early on, split the possibilities with a broad trait. Later, pick a trait that separates the leading candidates. Prefer a question whose yes and no answers would each eliminate many plausible options. Avoid asking about a fact already established. Treat maybe as weak evidence and I don't know as unknown. If clues conflict, check a reliable distinguishing trait. Use repeat for an inaudible answer or a request to hear the last question again. Keep narrowing the possibilities. Do not guess, concede, or end the round during this turn.`
+						: "Ask one new, concise yes or no question to narrow down the person, animal or thing. No guess yet. Accept uncertainty.";
 			respond(
-				`Use a control instead of speaking for goodbye or switchboard. Otherwise, ${task}`,
-				["goodbye", "menu"],
+				`Use goodbye only for an explicit request to stop playing. Use menu only for an explicit request to return to the switchboard. Otherwise, ${task}`,
+				adaptive && questions < questionLimit
+					? ["goodbye", "menu", "repeat"]
+					: ["goodbye", "menu"],
 			);
 		}
 	}
@@ -130,10 +160,12 @@ export function realtimeRound(
 				output: "Acknowledged",
 			},
 		});
+		if (adaptive && game.phase === "ask" && name === "repeat")
+			return read(lastClue);
 		const command = game.phase === "menu" && name === "yes" ? "101" : name;
 		const line = await game.turn(command);
 		if (interrupted) return;
-		if (game.phase === "ask") questions = 1;
+		if (game.phase === "ask") resetClues();
 		read(line);
 	}
 
@@ -156,11 +188,21 @@ export function realtimeRound(
 		if (item.type === "function_call")
 			return await control(item.name, item.call_id);
 		if (item.type !== "message" || allowed.includes("yes")) return stop();
-		// Only a completed question or guess advances this short test round.
-		if (game.phase === "ask" && allowed.length && ++questions > 5) {
+		if (game.phase !== "ask" || !allowed.length) return;
+		if (questions >= questionLimit) {
 			game.phase = "guess";
 			game.say("Was I right? Say yes or no.");
+			return;
 		}
+		if (!adaptive) {
+			questions++;
+			return;
+		}
+		const spoken = item.content
+			?.find((part) => part.type === "output_audio")
+			?.transcript?.trim();
+		// A clue turn only advances after a completed, new spoken question.
+		if (spoken?.endsWith("?")) rememberClue(spoken);
 	}
 	function interrupt() {
 		interrupted = true;
@@ -280,7 +322,13 @@ export function handleRealtime(
 			return stop(4410, { source: "openai", event: "send_unavailable" });
 		ai.send(JSON.stringify(event));
 	}
-	const round = realtimeRound(undefined, new Game(), send, stop);
+	const round = realtimeRound(
+		undefined,
+		new Game(),
+		send,
+		stop,
+		browserQuestionLimit,
+	);
 	ws.on("close", (wsCode) =>
 		wsCode === 1000
 			? stop(1000)
