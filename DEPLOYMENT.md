@@ -30,7 +30,7 @@ Disable the number webhook or stop the service for immediate containment. Set CA
 
 1. Merge the reviewed PR after Verify passes. Once Railway serves v0.4.1 or newer, open /voice-test directly in Safari or Chrome. Tap **Check mic & speaker · Free**, allow the microphone and say a short sentence. Listen for playback. No secrets, persistent storage or paid providers are required.
 2. For a paid session, review [OpenAI pricing](https://openai.com/api/pricing/) and the [usage dashboard](https://platform.openai.com/usage). Confirm access to gpt-realtime-2.1-mini. Leave BROWSER_VOICE_MODEL unset to use the default. If previously pinned to gpt-realtime-mini, update the setting before deploying. The standard path requires gpt-4o-mini-transcribe, gpt-4.1-mini and gpt-4o-mini-tts. Get approval before allowing spend or sharing audio. Use one replica with a persistent Railway volume mounted at /data. Review its cost before provisioning.
-3. In the Railway service Variables panel set the following together. Generate a new random password of at least 10 characters in your password manager for ADMIN_TOKEN. Keep both credentials in server secrets. Use the Railway-generated HTTPS domain or explicitly set PUBLIC_URL to your exact HTTPS origin without a trailing slash. The example reserve of 25 cents per minute is a planning assumption. Adjust it to reviewed rates before activation.
+3. In the Railway service Variables panel set the following together. Generate a new random password of at least 10 characters in your password manager for ADMIN_TOKEN. Keep both credentials in server secrets. Use the Railway-generated HTTPS domain or explicitly set PUBLIC_URL to your exact HTTPS origin without a trailing slash.
 
 | Variable | Setting |
 | --- | --- |
@@ -40,8 +40,7 @@ Disable the number webhook or stop the service for immediate containment. Set CA
 | DB_PATH | /data/wonderline.sqlite |
 | OPENAI_API_KEY | Dedicated project key |
 | ADMIN_TOKEN | Separate random password |
-| RESERVE_CENTS_PER_MINUTE | 25 in the example |
 
-4. Deploy, refresh /voice-test, wear headphones and sign in with the admin password. Select **Remember me for 7 days** only on a private device. Leave it unchecked for access on this page for up to an hour. Check the voice shown. Tap **Check test allowance · Free** to see remaining reservations. If a session is available, tap **Start paid voice test** and confirm. Answer Pip aloud, interrupt once and tap **End test**. Check provider usage. Disable BROWSER_VOICE_ENABLED and redeploy after the test. This does not change telephone access.
+4. Deploy, refresh /voice-test, wear headphones and sign in with the admin password. Select **Remember me for 7 days** only on a private device. Leave it unchecked for access on this page for up to an hour. Check the voice shown. Tap **Start paid voice test** and confirm. Browser testing has no session quota or app spending ceiling. OpenAI charges for usage. Individual tests still use the configured duration and reply limits. Answer Pip aloud, interrupt once and tap **End test**. Check provider usage. Disable BROWSER_VOICE_ENABLED and redeploy after the test. This does not change telephone access.
 
-If the test disconnects, check the deployed version, origin and OpenAI project permissions before retrying. A failed connection after authentication can consume a session reservation. Never paste keys, audio or real caller data in an issue.
+If the test disconnects, check the deployed version, origin and OpenAI project permissions before retrying. Never paste keys, audio or real caller data in an issue.

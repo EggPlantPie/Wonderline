@@ -110,7 +110,10 @@ export function build(
 							available: c.browser,
 							model: c.browserModel,
 							minutes: c.minutes,
-							cents: c.rate * c.minutes,
+							replyLimit:
+								c.browserModel === realtimeModel
+									? Math.min(c.requests, c.voiceLines)
+									: c.voiceLines,
 						}),
 					);
 				if (
@@ -236,29 +239,16 @@ export function build(
 						if (binary) return ws.close(4401);
 						const result = admin.authorize(req, auth?.token, auth?.session);
 						if (result !== 200) return ws.close(result === 429 ? 4428 : 4401);
-						if (auth.checkOnly === true) {
-							ws.send(
-								JSON.stringify({
-									...budget.browserAllowance(),
-									replyLimit:
-										c.browserModel === realtimeModel
-											? Math.min(c.requests, c.voiceLines)
-											: c.voiceLines,
-								}),
-							);
-							return ws.close(1000);
-						}
+
 						if (auth.confirm !== true) return ws.close(4401);
 						if (auth.model !== c.browserModel) return ws.close(4409);
 						const id = randomUUID();
-						if (!budget.reserveBrowser(id)) return ws.close(4429);
 						const timeout = setTimeout(
 							() => stop(4408),
 							c.minutes * 60000,
 						).unref();
 						function done(code: number) {
 							clearTimeout(timeout);
-							budget.finish(id);
 							ws.close(code);
 						}
 						const stop =

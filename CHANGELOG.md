@@ -1,3 +1,6 @@
+# 0.5.2 · Browser test admission
+- Start browser voice tests after sign-in and confirmation, without hourly, daily, monthly or concurrent session quotas. Phone limits and per-test browser duration and reply caps still apply.
+
 # 0.5.1 · Browser voice limits
 - Distinguish a session reply cap from a denied reservation. Show the configured reply cap in the free, authenticated allowance check.
 

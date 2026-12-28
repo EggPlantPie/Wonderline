@@ -21,7 +21,7 @@ test("browser voice has an independent default-off switch and requires a separat
 		}),
 	);
 });
-test("browser audio uses authenticated, budgeted sessions with no phone service", {
+test("browser audio uses authenticated sessions with no phone service", {
 	timeout: 8000,
 }, async (t) => {
 	const db = new DatabaseSync(":memory:");
@@ -67,7 +67,7 @@ test("browser audio uses authenticated, budgeted sessions with no phone service"
 		available: true,
 		model: "standard",
 		minutes: 6,
-		cents: 150,
+		replyLimit: 24,
 	});
 	assert.equal(
 		(await fetch(`http://${host}/call`, { method: "POST" })).status,
@@ -119,13 +119,18 @@ test("browser audio uses authenticated, budgeted sessions with no phone service"
 		}),
 	);
 	assert.equal((await closed)[0], 1000);
-	const over = await connect(c.secret, true);
-	assert.equal((await once(over, "close"))[0], 4429);
-	assert.equal(listen.mock.callCount(), 1);
+	const nextConnection = once(ai, "connection");
+	const again = await connect(c.secret, true);
+	const [nextPeer] = await nextConnection;
+	await once(nextPeer, "message");
+	assert.equal(listen.mock.callCount(), 2);
+	const nextClosed = once(again, "close");
+	again.close();
+	await nextClosed;
 	assert.equal(dial.mock.callCount(), 0);
 });
 
-test("Realtime 2.1 Mini uses private reservations, native speech and bounded game controls", {
+test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game controls", {
 	timeout: 8000,
 }, async (t) => {
 	const db = new DatabaseSync(":memory:");
@@ -136,7 +141,9 @@ test("Realtime 2.1 Mini uses private reservations, native speech and bounded gam
 		ADMIN_TOKEN: "a".repeat(32),
 		DB_PATH: "/data/test",
 		RESERVE_CENTS_PER_MINUTE: "25",
-		MONTHLY_CENTS: "100",
+		MONTHLY_CENTS: "1",
+		DAILY_MINUTES: "1",
+		CALLS_PER_HOUR: "1",
 		CALL_MINUTES: "2",
 		MODEL_REQUESTS: "10",
 	});
@@ -177,7 +184,7 @@ test("Realtime 2.1 Mini uses private reservations, native speech and bounded gam
 		available: true,
 		model: "gpt-realtime-2.1-mini",
 		minutes: 2,
-		cents: 50,
+		replyLimit: 10,
 	});
 	async function connect(auth: object) {
 		const client = new WebSocket(`ws://${host}/browser-voice`, {
@@ -191,21 +198,12 @@ test("Realtime 2.1 Mini uses private reservations, native speech and bounded gam
 	async function receive(socket: WebSocket) {
 		return JSON.parse((await once(socket, "message"))[0].toString());
 	}
-	async function allowance() {
-		const client = await connect({ checkOnly: true });
-		return receive(client);
-	}
-	const denied = await connect({ checkOnly: true, token: "bad" });
+	const denied = await connect({ confirm: true, token: "bad" });
 	assert.equal((await once(denied, "close"))[0], 4401);
 	for (const model of ["standard", "gpt-realtime-mini", "gpt-realtime-2.1"]) {
 		const stale = await connect({ confirm: true, model });
 		assert.equal((await once(stale, "close"))[0], 4409);
 	}
-	assert.deepEqual(await allowance(), {
-		remaining: 2,
-		busy: false,
-		replyLimit: 10,
-	});
 	assert.equal(open.mock.callCount(), 0);
 	const auth = { confirm: true, model: c.browserModel };
 	const connection = once(ai, "connection");
@@ -227,11 +225,6 @@ test("Realtime 2.1 Mini uses private reservations, native speech and bounded gam
 	event("session.updated");
 	assert.match((await receive(peer)).response.instructions, /Pip Quill/);
 	assert.equal((await ready)[0].toString(), "ready");
-	assert.deepEqual(await allowance(), {
-		remaining: 1,
-		busy: true,
-		replyLimit: 10,
-	});
 	const pcm = Buffer.alloc(960, 42);
 	client.send(pcm);
 	assert.deepEqual(await receive(peer), {
@@ -297,11 +290,6 @@ test("Realtime 2.1 Mini uses private reservations, native speech and bounded gam
 	assert.ok(
 		playback.length && playback.every((message) => message === "clear"),
 	);
-	assert.deepEqual(await allowance(), {
-		remaining: 1,
-		busy: false,
-		replyLimit: 10,
-	});
 	const second = once(ai, "connection");
 	const invalid = await connect(auth);
 	const [secondPeer] = await second;
@@ -310,12 +298,6 @@ test("Realtime 2.1 Mini uses private reservations, native speech and bounded gam
 	await once(invalid, "message");
 	invalid.send(JSON.stringify({ type: "response.create" }));
 	assert.equal((await once(invalid, "close"))[0], 4410);
-	assert.deepEqual(await allowance(), {
-		remaining: 0,
-		busy: true,
-		replyLimit: 10,
-	});
-	const exhausted = await connect(auth);
-	assert.equal((await once(exhausted, "close"))[0], 4429);
+	assert.equal(db.prepare("SELECT count(*) n FROM calls").get()?.n, 0);
 	assert.equal(open.mock.callCount(), 2);
 });

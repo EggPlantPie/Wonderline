@@ -17,7 +17,7 @@ fetch("/voice-status")
 			model === "standard"
 				? "Standard voice"
 				: `Realtime Mini · Marin · 24 kHz\nModel: ${model}`;
-		charge = `${label}. Up to ${info.minutes} minutes. Estimated budget reservation US$${(info.cents / 100).toFixed(2)}. Actual OpenAI charges vary.`;
+		charge = `${label}. Up to ${info.minutes} minutes. Up to ${info.replyLimit} replies, including the greeting. OpenAI charges for usage.`;
 		el("notice").textContent = info.available
 			? charge
 			: "OpenAI voice is off. You can still check your sound or play the text game.";
@@ -26,8 +26,6 @@ fetch("/voice-status")
 			admin = setupAdmin((ok) => {
 				if (!ok && active?.paid) finish("Signed out. Microphone off.");
 				el("start").disabled = !ok || !!active;
-				el("allowance").disabled = !ok || !!active;
-				if (!ok) el("balance").textContent = "";
 			});
 	})
 	.catch(() => {
@@ -57,7 +55,6 @@ function finish(message) {
 	el("stop").hidden = true;
 	el("check").disabled = false;
 	el("start").disabled = !admin?.signedIn;
-	el("allowance").disabled = !admin?.signedIn;
 }
 function play(session, bytes) {
 	const context = session.context;
@@ -115,9 +112,8 @@ function connect(session) {
 				1000: "Voice test ended.",
 				4401: "Please sign in again.",
 				4409: "Voice settings changed. Reload this page.",
-				4412: "This session reached its reply limit. The free allowance check shows how many replies each test allows.",
+				4412: "This test reached its reply limit. Start a new test whenever you’re ready.",
 				4428: "Too many sign-in attempts. Wait a minute and try again.",
-				4429: "A new session is unavailable. Use the free allowance check before trying again.",
 				4408: "Time limit reached.",
 			}[code] ??
 				"Voice disconnected. Check the network and OpenAI configuration.",
@@ -125,35 +121,6 @@ function connect(session) {
 		if (code === 4401) admin.expired();
 	};
 }
-el("allowance").onclick = () => {
-	if (active || !admin?.signedIn) return;
-	const balance = el("balance");
-	balance.textContent = "Checking allowance…";
-	const socket = new WebSocket(`wss://${location.host}/browser-voice`);
-	el("allowance").disabled = true;
-	const timeout = setTimeout(() => socket.close(), 10000);
-	let received = false;
-	socket.onopen = () =>
-		socket.send(JSON.stringify({ checkOnly: true, session: admin.temporary }));
-	socket.onmessage = ({ data }) => {
-		const info = JSON.parse(data);
-		received = true;
-		if (active || !admin.signedIn) return;
-		const availability = `Sessions left within daily and monthly limits: ${info.remaining}.${info.busy ? " Hourly or concurrent limit reached. Try later." : ""}`;
-		const replies = Number.isInteger(info.replyLimit)
-			? ` Each session allows up to ${info.replyLimit} replies, including the greeting and any interrupted replies or game controls.`
-			: "";
-		balance.textContent = availability + replies;
-	};
-	socket.onclose = ({ code }) => {
-		clearTimeout(timeout);
-		if (active) return;
-		el("allowance").disabled = !admin?.signedIn;
-		if (code === 4401) return admin.expired();
-		if (!received && admin.signedIn)
-			balance.textContent = "Couldn’t check allowance.";
-	};
-};
 async function begin(paid) {
 	if (active) return;
 
@@ -171,8 +138,6 @@ async function begin(paid) {
 	active = session;
 	el("check").disabled = true;
 	el("start").disabled = true;
-	el("allowance").disabled = true;
-	el("balance").textContent = "";
 	el("stop").hidden = false;
 	el("stop").scrollIntoView({ block: "nearest" });
 	state.textContent = "Waiting for microphone access…";

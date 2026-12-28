@@ -54,8 +54,7 @@ export function config(e: NodeJS.ProcessEnv) {
 		c.browser &&
 		(!/^https:\/\/[a-z0-9.-]+$/.test(c.origin) ||
 			!c.key ||
-			!e.DB_PATH?.startsWith("/") ||
-			!e.RESERVE_CENTS_PER_MINUTE)
+			!e.DB_PATH?.startsWith("/"))
 	)
 		throw Error("Incomplete browser voice settings");
 	if (
@@ -131,9 +130,6 @@ export function ledger(db: DatabaseSync, c: Config) {
 	return {
 		reserve: (id: string, phone: string, now = Date.now()) =>
 			c.enabled && c.phones.includes(phone) && allocate(id, phone, now),
-		browserAllowance: () => allowance(identity("browser"), Date.now()),
-		reserveBrowser: (id: string) =>
-			c.browser && allocate(id, "browser", Date.now()),
 		totals,
 		finish: (id: string) =>
 			db.prepare("UPDATE calls SET until=0 WHERE id=?").run(id),
