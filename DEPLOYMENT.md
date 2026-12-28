@@ -44,3 +44,5 @@ Disable the number webhook or stop the service for immediate containment. Set CA
 4. Deploy, refresh /voice-test, wear headphones and sign in with the admin password. Select **Remember me for 7 days** only on a private device. Leave it unchecked for access on this page for up to an hour. Check the voice shown. Tap **Start paid voice test** and confirm. Browser testing has no session quota or app spending ceiling. OpenAI charges for usage. Individual tests still use the configured duration and reply limits. Answer Pip aloud, interrupt once and tap **End test**. Check provider usage. Disable BROWSER_VOICE_ENABLED and redeploy after the test. This does not change telephone access.
 
 If the test disconnects, check the deployed version, origin and OpenAI project permissions before retrying. Never paste keys, audio or real caller data in an issue.
+
+For a Realtime disconnect, check Railway runtime logs for `browser_voice_end` near the test time. Entries include the setup or active stage, the side that closed and protocol codes when available. They omit audio, transcripts, credentials and provider message text.

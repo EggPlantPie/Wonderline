@@ -1,3 +1,6 @@
+# 0.5.3 · Browser voice diagnostics
+- Record safe Realtime disconnect diagnostics, including client and upstream WebSocket close codes, upstream handshake HTTP status and known OpenAI error codes.
+
 # 0.5.2 · Browser test admission
 - Start browser voice tests after sign-in and confirmation, without hourly, daily, monthly or concurrent session quotas. Phone limits and per-test browser duration and reply caps still apply.
 

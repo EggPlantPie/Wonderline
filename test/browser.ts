@@ -298,6 +298,34 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 	await once(invalid, "message");
 	invalid.send(JSON.stringify({ type: "response.create" }));
 	assert.equal((await once(invalid, "close"))[0], 4410);
+	const warn = t.mock.method(console, "warn", () => {});
+	const third = once(ai, "connection");
+	const rejected = await connect(auth);
+	const [thirdPeer] = await third;
+	await receive(thirdPeer);
+	const rejectedClose = once(rejected, "close");
+	thirdPeer.send(
+		JSON.stringify({
+			type: "error",
+			error: {
+				code: "model_not_found",
+				message: "PRIVATE_FIXTURE",
+				param: "PRIVATE_FIXTURE",
+			},
+		}),
+	);
+	assert.equal((await rejectedClose)[0], 4410);
+	assert.deepEqual(warn.mock.calls[0].arguments, [
+		JSON.stringify({
+			eventName: "browser_voice_end",
+			model: c.browserModel,
+			stage: "setup",
+			appCloseCode: 4410,
+			source: "openai",
+			event: "protocol_error",
+			providerCode: "model_not_found",
+		}),
+	]);
 	assert.equal(db.prepare("SELECT count(*) n FROM calls").get()?.n, 0);
-	assert.equal(open.mock.callCount(), 2);
+	assert.equal(open.mock.callCount(), 3);
 });
