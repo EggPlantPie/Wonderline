@@ -17,7 +17,11 @@ fetch("/voice-status")
 			model === "standard"
 				? "Standard voice"
 				: `Realtime Mini · Marin · 24 kHz\nModel: ${model}`;
-		charge = `${label}. Up to ${info.minutes} minutes. Up to ${info.replyLimit} replies, including the greeting. OpenAI charges for usage.`;
+		const replies =
+			info.replyLimit === null
+				? ""
+				: ` Up to ${info.replyLimit} replies, including the greeting.`;
+		charge = `${label}. Up to ${info.minutes} minutes.${replies} OpenAI charges for usage.`;
 		el("notice").textContent = info.available
 			? charge
 			: "OpenAI voice is off. You can still check your sound or play the text game.";

@@ -1,3 +1,6 @@
+# 0.5.5 · Two-minute browser Realtime tests
+- Replace the Realtime browser reply-count cap with a two-minute session timer. Allow replay within that time.
+
 # 0.5.4 · Browser reply length
 - Use the model’s output limit for browser Realtime replies after production attempts ended with `max_output_tokens`. Keep the short-dialogue prompts and per-test limits.
 
