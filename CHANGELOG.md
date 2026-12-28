@@ -1,3 +1,7 @@
+# 0.5.0 · Optional Twilio Agent Connect
+- Add an opt-in phone path with the Twilio Agent Connect TypeScript SDK, Media Streams and GPT Realtime 2.1 Mini. Keep the default phone and browser settings.
+- Share the Realtime Mindreader game rules and add loopback tests for signed calls, interruptions, caller controls and limits. Live phone access, cost and quality remain unverified.
+
 # 0.4.1 · Admin sign-in
 - Accept admin passwords of 10 or more characters and rate-limit failed password attempts.
 - Add optional seven-day sign-in and sign-out across private tests. Unchecked sign-ins stay in page memory for up to one hour. Paid actions still require confirmation.

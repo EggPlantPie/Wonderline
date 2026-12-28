@@ -1,7 +1,7 @@
 # Twilio Voice AI Hackathon
 [Overview](https://twilio.devpost.com/) · [Rules](https://twilio.devpost.com/rules) · [Resources](https://twilio.devpost.com/resources)
 
-Reviewed the founder-supplied official Rules PDF, printed 28 December 2026, pages 3–6, sections 1–6. Live updates and starter resources remain unchecked. Track 2, The Voice-First NPC, accepts Media Streams or ConversationRelay with a responsive AI character on a real call (section 4, page 4). The rules do not guarantee that a specific trial account supports Media Streams. Pip and the OpenAI adapter fit the design. Offline simulation alone cannot qualify.
+Reviewed the founder-supplied official Rules PDF, printed 28 December 2026, pages 3–6, sections 1–6. Live updates and starter resources remain unchecked. Track 2, The Voice-First NPC, lists Conversation Relay and Agent Connect as recommended options and also allows Media Streams or Elastic SIP Trunking. The Agent Connect mode uses the official TypeScript SDK and Media Streams. Demonstrate a responsive AI character on a real call (section 4, page 4). The rules do not guarantee that a specific trial account supports Media Streams. Pip and the OpenAI adapter fit the design. Offline simulation alone cannot qualify.
 
 ## Dates and account
 Registration and submissions run from 1 December 2026 at 9 am Pacific through 25 January 2027 at 5 pm PST (26 January at noon Sydney). Judging runs 4–16 February, ending at 5 pm Pacific. Winners announced 19 February. No purchase required to enter or win.

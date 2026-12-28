@@ -1,10 +1,14 @@
 import WebSocket from "ws";
 import type { Config } from "./budget.ts";
-import { Game } from "./game.ts";
+import { Game, welcome } from "./game.ts";
 
-export function openRealtime(key: string, url: string) {
+export function openRealtime(
+	key: string,
+	url: string,
+	headers: Record<string, string> = {},
+) {
 	return new WebSocket(url, {
-		headers: { Authorization: `Bearer ${key}` },
+		headers: { ...headers, Authorization: `Bearer ${key}` },
 		handshakeTimeout: 6000,
 	});
 }
@@ -21,39 +25,46 @@ const controls = {
 };
 type Control = keyof typeof controls;
 
-export function handleRealtime(
-	ws: WebSocket,
+export function realtimeSession(format: { type: string; rate?: number }) {
+	return {
+		type: "realtime",
+		output_modalities: ["audio"],
+		instructions: persona,
+		max_output_tokens: 256,
+		reasoning: { effort: "minimal" },
+		audio: {
+			input: {
+				format,
+				turn_detection: {
+					type: "server_vad",
+					prefix_padding_ms: 300,
+					silence_duration_ms: 500,
+					create_response: false,
+					interrupt_response: true,
+				},
+			},
+			output: { format, voice: "marin" },
+		},
+	};
+}
+
+type Reply = {
+	status: string;
+	output: { type: string; name: Control; call_id: string }[];
+};
+
+export function realtimeRound(
 	c: Config,
-	finish: (code: number) => void,
-	open: typeof openRealtime,
+	game: Game,
+	send: (event: Record<string, unknown>) => void,
+	stop: (code?: number) => void,
 ) {
-	const game = new Game();
-	let ready = false,
-		closed = false,
-		pending = false,
-		interrupted = false,
-		queued = false;
+	let pending = false,
+		interrupted = false;
+	let queued: (() => void) | undefined;
 	let remaining = Math.min(c.requests, c.voiceLines);
-	let frames = c.minutes * 60 * 50;
-	let outputBytes = frames * 960;
 	let questions = 0;
-	let playback: { id: string; started: number; bytes: number } | undefined;
 	let allowed: Control[] = [];
-	let ai: WebSocket;
-	const timer = setTimeout(() => stop(), 10000).unref();
-	function stop(code = 4410) {
-		if (closed) return;
-		closed = true;
-		clearTimeout(timer);
-		ai?.close();
-		finish(code);
-	}
-	function send(event: object) {
-		if (closed) return;
-		if (ai.readyState !== WebSocket.OPEN || ai.bufferedAmount > 256000)
-			return stop();
-		ai.send(JSON.stringify(event));
-	}
 	function respond(prompt: string, actions: Control[] = [], required = false) {
 		if (remaining-- <= 0) return stop(4429);
 		pending = true;
@@ -80,7 +91,8 @@ export function handleRealtime(
 	function read(line: string) {
 		respond(`Say only the following, exactly as written. ${line}`);
 	}
-	function start() {
+	function start(direct = true) {
+		if (!direct) return read(welcome);
 		questions = 1;
 		read(`Welcome to Wonderline. I'm a fictional AI. ${game.start()}`);
 	}
@@ -115,10 +127,108 @@ export function handleRealtime(
 		});
 		const command = game.phase === "menu" && name === "yes" ? "101" : name;
 		const line = await game.turn(command);
-		if (closed || interrupted) return;
+		if (interrupted) return;
 		if (game.phase === "ask") questions = 1;
 		read(line);
 	}
+
+	async function done(raw: unknown) {
+		const response = raw as Reply;
+		if (!pending) return;
+		pending = false;
+		if (interrupted) {
+			if (queued) {
+				const next = queued;
+				queued = undefined;
+				next();
+			}
+			return;
+		}
+
+		if (response.status !== "completed" || response.output.length !== 1)
+			return stop();
+		const item = response.output[0];
+		if (item.type === "function_call")
+			return await control(item.name, item.call_id);
+		if (item.type !== "message" || allowed.includes("yes")) return stop();
+		// Only a completed question or guess advances this short test round.
+		if (game.phase === "ask" && allowed.length && ++questions > 5) {
+			game.phase = "guess";
+			game.say("Was I right? Say yes or no.");
+		}
+	}
+	function interrupt() {
+		interrupted = true;
+		queued = undefined;
+	}
+	function schedule(next: () => void) {
+		if (pending) queued = next;
+		else next();
+	}
+	// Inbound callers can key 101 from the menu or return with 0.
+	let digits = "";
+	function key(digit: string) {
+		if (!/^[0-9*#]$/.test(digit)) return;
+		if (digit === "0" && !digits) {
+			game.phase = "menu";
+			game.say(welcome);
+			schedule(() => read(welcome));
+			return;
+		}
+		if (game.phase !== "menu") return;
+		digits += digit;
+		if (digits === "1" || digits === "10") return;
+		const play = digits === "101";
+		digits = "";
+		schedule(() =>
+			play
+				? start()
+				: read("Only Mindreader is open. Say Mindreader or enter 101."),
+		);
+	}
+	return {
+		start,
+		interrupt,
+		done,
+		key,
+		commit() {
+			digits = "";
+			schedule(turn);
+		},
+		audible: () => pending && !interrupted,
+	};
+}
+
+export function handleRealtime(
+	ws: WebSocket,
+	c: Config,
+	finish: (code: number) => void,
+	open: typeof openRealtime,
+) {
+	let ready = false,
+		closed = false;
+
+	let frames = c.minutes * 60 * 50;
+	let outputBytes = frames * 960;
+
+	let playback: { id: string; started: number; bytes: number } | undefined;
+
+	let ai: WebSocket;
+	const timer = setTimeout(() => stop(), 10000).unref();
+	function stop(code = 4410) {
+		if (closed) return;
+		closed = true;
+		clearTimeout(timer);
+		ai?.close();
+		finish(code);
+	}
+	function send(event: object) {
+		if (closed) return;
+		if (ai.readyState !== WebSocket.OPEN || ai.bufferedAmount > 256000)
+			return stop();
+		ai.send(JSON.stringify(event));
+	}
+	const round = realtimeRound(c, new Game(), send, stop);
 	ws.on("close", () => stop());
 	ws.on("error", () => stop());
 	ws.on("message", (data, binary) => {
@@ -142,26 +252,7 @@ export function handleRealtime(
 	ai.on("open", () =>
 		send({
 			type: "session.update",
-			session: {
-				type: "realtime",
-				output_modalities: ["audio"],
-				instructions: persona,
-				max_output_tokens: 256,
-				reasoning: { effort: "minimal" },
-				audio: {
-					input: {
-						format,
-						turn_detection: {
-							type: "server_vad",
-							prefix_padding_ms: 300,
-							silence_duration_ms: 500,
-							create_response: false,
-							interrupt_response: true,
-						},
-					},
-					output: { format, voice: "marin" },
-				},
-			},
+			session: realtimeSession(format),
 		}),
 	);
 	ai.on("message", async (data) => {
@@ -174,11 +265,10 @@ export function handleRealtime(
 					ready = true;
 					clearTimeout(timer);
 					ws.send("ready");
-					start();
+					round.start();
 					break;
 				case "input_audio_buffer.speech_started":
-					interrupted = true;
-					queued = false;
+					round.interrupt();
 					ws.send("clear");
 					// The browser plays with a 30 ms lead. Trim unheard audio from model
 					// context when the server has generated ahead of estimated playback.
@@ -199,11 +289,10 @@ export function handleRealtime(
 					}
 					break;
 				case "input_audio_buffer.committed":
-					if (pending) queued = true;
-					else turn();
+					round.commit();
 					break;
 				case "response.output_audio.delta": {
-					if (!pending || interrupted) return;
+					if (!round.audible()) return;
 					const audio = Buffer.from(msg.delta, "base64");
 					outputBytes -= audio.length;
 					if (
@@ -224,30 +313,9 @@ export function handleRealtime(
 					ws.send(audio);
 					break;
 				}
-				case "response.done": {
-					if (!pending) return;
-					pending = false;
-					if (interrupted) {
-						if (queued) {
-							queued = false;
-							turn();
-						}
-						return;
-					}
-					const response = msg.response;
-					if (response.status !== "completed" || response.output.length !== 1)
-						return stop();
-					const item = response.output[0];
-					if (item.type === "function_call")
-						return await control(item.name, item.call_id);
-					if (item.type !== "message" || allowed.includes("yes")) return stop();
-					// Only a completed question or guess advances this short test round.
-					if (game.phase === "ask" && allowed.length && ++questions > 5) {
-						game.phase = "guess";
-						game.say("Was I right? Say yes or no.");
-					}
+				case "response.done":
+					await round.done(msg.response);
 					break;
-				}
 				case "error":
 					stop();
 			}

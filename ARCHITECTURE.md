@@ -3,13 +3,20 @@ One Node 24 process on a persistent volume. Signed Twilio webhooks select a game
 
 ## Call path
 1. Twilio posts to /voice. Validate its signature against the configured public HTTPS origin and exact path, then check account, direction, number, caller and budget.
-2. A private outbound request instead uses a bearer token, explicit confirmation and an index into a server-side list. The Twilio REST client receives the verified destination. A signed /answer/{ticket} callback must match its SID.
-3. TwiML connects to wss on /streams/{ticket} by default or /relay/{ticket} when explicitly selected. Validate the upgrade signature using the HTTPS handshake URL and require a matching setup SID. Verify this URL convention and proxy handling with Twilio before launch. Each random ticket maps to a single active socket. Only Relay supports reconnection here. Reconnection repeats the current line within a 15-second grace period.
-4. Final prompts and DTMF reach Game. Interrupts cancel pending inference. The OpenAI adapter sends bounded clue history with storage disabled, times out after 4.5 seconds and falls back to the offline deck. Responses are short, buffered text. Test real latency before considering streaming.
-5. End events or duration timers close the active sockets. TwiML ends with Hangup. Outbound calls also have a provider time limit. Verify inbound termination and billing in staging.
+2. A private outbound request instead uses an admin session or bearer token, explicit confirmation and an index into a server-side list. The Twilio REST client receives the verified destination. A signed /answer/{ticket} callback must match its SID.
+3. TwiML connects to wss on /streams/{ticket} by default. Other modes select /agent-connect/{ticket} or /relay/{ticket}. Validate the upgrade signature using the HTTPS handshake URL and require a matching setup SID. Verify this URL convention and proxy handling with Twilio before launch. Each random ticket maps to a single active socket. Only Relay supports reconnection here. Reconnection repeats the current line within a 15-second grace period.
+4. In the standard Streams and Relay modes, final prompts and DTMF reach Game. Interrupts cancel pending inference. The OpenAI adapter sends bounded clue history with storage disabled, times out after 4.5 seconds and falls back to the offline deck. Responses are short, buffered text. Test real latency before considering streaming.
+5. End events or duration timers close the active sockets. Agent Connect ends at the last TwiML verb. The other modes use an explicit Hangup. Outbound calls also have a provider time limit. Verify inbound termination and billing in staging.
 
-## Media Streams
-The start event must match the reserved account, call and mono 8 kHz mu-law format before opening an OpenAI connection. Realtime transcription receives the inbound audio in memory. Server voice detection clears Twilio playback and aborts stale generation on interruption. Completed transcripts are matched to speech start IDs. Keypad events invalidate pending speech. The same Game and Brain run for both transports.
+## Twilio Agent Connect
+The signed webhook creates a voice-only TAC instance for each admitted call. VoiceChannel uses the SDK OpenAIRealtimeProvider to generate Connect/Stream TwiML, open the OpenAI session, relay 8 kHz G.711 mu-law audio in both directions and clear buffered speech on interruptions. The socket checks the account, call, stream and media format before passing a start event to the SDK. Only one start is permitted.
+
+Wonderline shares the browser Realtime game controller with this provider. An inbound call starts at the switchboard and accepts spoken selection or keypad 101. Outbound calls start in Pip’s game. Key 0 returns to the menu. Each response passes through the application’s request budget, including game controls. The provider subclass intercepts completed tool requests to prevent the SDK from issuing a second automatic response. Review these hooks when upgrading the pinned SDK.
+
+Conversation Orchestrator, Conversation Memory and SDK analytics are off. The SDK may hold a running transcript in the in-memory call session. No transcript is written to SQLite. Either socket closing ends the session. There is no automatic retry onto another provider.
+
+## Default Media Streams
+The start event must match the reserved account, call and mono 8 kHz mu-law format before opening an OpenAI connection. Realtime transcription receives the inbound audio in memory. Server voice detection clears Twilio playback and aborts stale generation on interruption. Completed transcripts are matched to speech start IDs. Keypad events invalidate pending speech. Standard Streams and Relay share Game and Brain.
 
 OpenAI speech synthesis reads the game line. The server converts streaming 24 kHz PCM into 8 kHz G.711 mu-law for Twilio. A provider error, stalled setup, stream loss or exhausted voice limit ends the call. Redial after a disconnect. No automatic switch to a second billable provider.
 

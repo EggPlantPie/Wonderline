@@ -46,7 +46,11 @@ if (el("#admin")) {
 			if (!health.ok || !version.ok || !(await health.json()).ok) throw Error();
 			const info = await version.json();
 			const mode =
-				info.transport === "streams" ? "Media Streams" : "ConversationRelay";
+				info.transport === "agent-connect"
+					? "Twilio Agent Connect · Media Streams"
+					: info.transport === "relay"
+						? "ConversationRelay"
+						: "Media Streams";
 			deploy.textContent = `Server healthy · v${info.version} · ${mode} · ${info.callingEnabled ? "Restricted calls enabled" : "Calls disabled"}`;
 			if (/^[a-f0-9]{40}$/i.test(info.commit)) {
 				const link = document.createElement("a");
