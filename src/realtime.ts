@@ -199,6 +199,43 @@ export function realtimeRound(
 	};
 }
 
+// Log only known protocol codes. Provider messages and close reasons can contain user data.
+const providerErrorCodes = new Set([
+	"invalid_api_key",
+	"model_not_found",
+	"insufficient_quota",
+	"rate_limit_exceeded",
+	"invalid_request_error",
+	"invalid_value",
+	"unknown_parameter",
+	"unsupported_value",
+	"server_error",
+	"session_expired",
+	"conversation_already_has_active_response",
+	"response_cancel_not_active",
+	"invalid_event",
+	"context_length_exceeded",
+]);
+const responseReasons = new Set([
+	"max_output_tokens",
+	"content_filter",
+	"turn_detected",
+	"client_cancelled",
+	"server_error",
+	"rate_limit_exceeded",
+]);
+function knownCode(value: unknown, allowed: Set<string>) {
+	return typeof value === "string" && allowed.has(value) ? value : "unknown";
+}
+type VoiceFailure = {
+	source: "browser" | "openai" | "server";
+	event: string;
+	wsCode?: number;
+	httpStatus?: number;
+	providerCode?: string;
+	responseReason?: string;
+};
+
 export function handleRealtime(
 	ws: WebSocket,
 	c: Config,
@@ -214,27 +251,50 @@ export function handleRealtime(
 	let playback: { id: string; started: number; bytes: number } | undefined;
 
 	let ai: WebSocket;
-	const timer = setTimeout(() => stop(), 10000).unref();
-	function stop(code = 4410) {
+	const timer = setTimeout(
+		() => stop(4410, { source: "openai", event: "setup_timeout" }),
+		10000,
+	).unref();
+	function stop(code = 4410, failure?: VoiceFailure) {
 		if (closed) return;
 		closed = true;
 		clearTimeout(timer);
+		if (failure || code === 4410)
+			console.warn(
+				JSON.stringify({
+					eventName: "browser_voice_end",
+					model: c.browserModel,
+					stage: ready ? "active" : "setup",
+					appCloseCode: code,
+					...(failure ?? { source: "server", event: "invalid_game_response" }),
+				}),
+			);
 		ai?.close();
 		finish(code);
 	}
 	function send(event: object) {
 		if (closed) return;
 		if (ai.readyState !== WebSocket.OPEN || ai.bufferedAmount > 256000)
-			return stop();
+			return stop(4410, { source: "openai", event: "send_unavailable" });
 		ai.send(JSON.stringify(event));
 	}
 	const round = realtimeRound(c, new Game(), send, stop);
-	ws.on("close", () => stop());
-	ws.on("error", () => stop());
+	ws.on("close", (wsCode) =>
+		wsCode === 1000
+			? stop(1000)
+			: stop(4410, {
+					source: "browser",
+					event: "socket_close",
+					wsCode,
+				}),
+	);
+	ws.on("error", () =>
+		stop(4410, { source: "browser", event: "socket_error" }),
+	);
 	ws.on("message", (data, binary) => {
 		if (closed) return;
 		if (!binary || !Buffer.isBuffer(data) || data.length !== 960 || !ready)
-			return stop();
+			return stop(4410, { source: "browser", event: "invalid_audio_frame" });
 		if (--frames < 0) return stop(4408);
 		send({ type: "input_audio_buffer.append", audio: data.toString("base64") });
 	});
@@ -244,11 +304,21 @@ export function handleRealtime(
 			`wss://api.openai.com/v1/realtime?model=${encodeURIComponent(c.browserModel)}`,
 		);
 	} catch {
-		stop();
+		stop(4410, { source: "openai", event: "socket_init_failed" });
 		return stop;
 	}
-	ai.on("error", () => stop());
-	ai.on("close", () => stop());
+	ai.on("unexpected-response", (_request, response) => {
+		response.destroy();
+		stop(4410, {
+			source: "openai",
+			event: "handshake_rejected",
+			httpStatus: response.statusCode,
+		});
+	});
+	ai.on("error", () => stop(4410, { source: "openai", event: "socket_error" }));
+	ai.on("close", (wsCode) =>
+		stop(4410, { source: "openai", event: "socket_close", wsCode }),
+	);
 	ai.on("open", () =>
 		send({
 			type: "session.update",
@@ -314,13 +384,38 @@ export function handleRealtime(
 					break;
 				}
 				case "response.done":
+					if (
+						round.audible() &&
+						(msg.response?.status === "failed" ||
+							msg.response?.status === "incomplete")
+					)
+						return stop(4410, {
+							source: "openai",
+							event:
+								msg.response.status === "failed"
+									? "response_failed"
+									: "response_incomplete",
+							providerCode: knownCode(
+								msg.response.status_details?.error?.code,
+								providerErrorCodes,
+							),
+							responseReason: knownCode(
+								msg.response.status_details?.reason,
+								responseReasons,
+							),
+						});
 					await round.done(msg.response);
 					break;
 				case "error":
-					stop();
+					stop(4410, {
+						source: "openai",
+						event: "protocol_error",
+						providerCode: knownCode(msg.error?.code, providerErrorCodes),
+					});
+					break;
 			}
 		} catch {
-			stop();
+			stop(4410, { source: "openai", event: "invalid_message" });
 		}
 	});
 	return stop;
