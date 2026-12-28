@@ -88,7 +88,8 @@ export function build(
 			res.writeHead(status, { "Content-Type": `${type}; charset=utf-8` });
 			res.end(body);
 		};
-		const path = req.url ?? "";
+		const path =
+			req.url === "/voice-test" ? "/voice-test.html" : (req.url ?? "");
 		try {
 			if (req.method === "GET") {
 				if (path === "/health") {
@@ -96,14 +97,34 @@ export function build(
 					return send(200, '{"ok":true}');
 				}
 				if (path === "/version") return send(200, JSON.stringify(version));
-				if (["/", "/app.js", "/game.js"].includes(path))
+				if (path === "/voice-status")
+					return send(
+						200,
+						JSON.stringify({
+							available: c.browser,
+							minutes: c.minutes,
+							cents: c.rate * c.minutes,
+						}),
+					);
+				if (
+					[
+						"/",
+						"/app.js",
+						"/game.js",
+						"/voice-test.html",
+						"/voice-test.js",
+						"/capture.js",
+					].includes(path)
+				)
 					return send(
 						200,
 						readFileSync(
 							path === "/" ? "public/index.html" : `public${path}`,
 							"utf8",
 						),
-						path === "/" ? "text/html" : "text/javascript",
+						path === "/" || path.endsWith(".html")
+							? "text/html"
+							: "text/javascript",
 					);
 			}
 			if (req.method !== "POST" || !c.enabled) return send(403);
@@ -168,6 +189,52 @@ export function build(
 		}
 	});
 	server.on("upgrade", (req, socket, head) => {
+		if (req.url === "/browser-voice") {
+			if (!c.browser || req.headers.origin !== c.origin)
+				return socket.destroy();
+			return sockets.handleUpgrade(req, socket, head, (ws) => {
+				ws.on("error", () => ws.terminate());
+				const authTimer = setTimeout(() => ws.close(4401), 8000).unref();
+				ws.once("close", () => clearTimeout(authTimer));
+				ws.once("message", (data, binary) => {
+					clearTimeout(authTimer);
+					try {
+						const auth = JSON.parse(data.toString());
+						const given = Buffer.from(
+							typeof auth?.token === "string" ? auth.token : "",
+						);
+						const expected = Buffer.from(c.secret);
+						if (
+							binary ||
+							auth.confirm !== true ||
+							given.length !== expected.length ||
+							!timingSafeEqual(expected, given)
+						)
+							return ws.close(4401);
+						const id = randomUUID();
+						if (!budget.reserveBrowser(id)) return ws.close(4429);
+						const timeout = setTimeout(
+							() => stop(4408),
+							c.minutes * 60000,
+						).unref();
+						const stop = handleStream(
+							ws,
+							c,
+							{ sid: id, game: new Game(), brain: makeBrain(), direct: true },
+							(code) => {
+								clearTimeout(timeout);
+								budget.finish(id);
+								ws.close(code);
+							},
+							api,
+							true,
+						);
+					} catch {
+						ws.close(4410);
+					}
+				});
+			});
+		}
 		const ticket = req.url?.split("/")[2] ?? "";
 		const call = calls.get(ticket);
 		if (!call || req.url !== `/${c.transport}/${ticket}` || !signed(c, req, {}))

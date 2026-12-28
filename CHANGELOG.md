@@ -1,3 +1,6 @@
+# 0.3.0 · Browser voice test
+- Check your microphone and speaker locally, or use a protected OpenAI voice session after setup. Telephone testing stays independent.
+
 # 0.2.0 · Media Streams
 - View server status, build version and calling availability under Private phone tests. Download the offline rehearsal from a passing GitHub build.
 - Mindreader can now use Twilio Media Streams without ConversationRelay. The same switchboard, outbound controls and game rules apply.

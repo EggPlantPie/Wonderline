@@ -3,7 +3,7 @@ import { Socket } from "node:net";
 
 for (const key of Object.keys(process.env)) {
 	if (
-		/^(TWILIO_|OPENAI_|CALLS_ENABLED|ADMIN_TOKEN|VERIFIED_NUMBERS|DB_PATH)/.test(
+		/^(TWILIO_|OPENAI_|BROWSER_VOICE_ENABLED|CALLS_ENABLED|ADMIN_TOKEN|VERIFIED_NUMBERS|DB_PATH)/.test(
 			key,
 		)
 	)
