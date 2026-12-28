@@ -109,17 +109,20 @@ function connect(session) {
 	};
 	socket.onclose = ({ code }) => {
 		if (active !== session) return;
-		if (code === 4401) admin.expired();
+
 		finish(
 			{
 				1000: "Voice test ended.",
 				4401: "Please sign in again.",
 				4409: "Voice settings changed. Reload this page.",
-				4429: "Session or usage limit reached.",
+				4412: "This session reached its reply limit. The free allowance check shows how many replies each test allows.",
+				4428: "Too many sign-in attempts. Wait a minute and try again.",
+				4429: "A new session is unavailable. Use the free allowance check before trying again.",
 				4408: "Time limit reached.",
 			}[code] ??
 				"Voice disconnected. Check the network and OpenAI configuration.",
 		);
+		if (code === 4401) admin.expired();
 	};
 }
 el("allowance").onclick = () => {
@@ -136,7 +139,11 @@ el("allowance").onclick = () => {
 		const info = JSON.parse(data);
 		received = true;
 		if (active || !admin.signedIn) return;
-		balance.textContent = `Sessions left within daily and monthly limits: ${info.remaining}.${info.busy ? " Hourly or concurrent limit reached. Try later." : ""}`;
+		const availability = `Sessions left within daily and monthly limits: ${info.remaining}.${info.busy ? " Hourly or concurrent limit reached. Try later." : ""}`;
+		const replies = Number.isInteger(info.replyLimit)
+			? ` Each session allows up to ${info.replyLimit} replies, including the greeting and any interrupted replies or game controls.`
+			: "";
+		balance.textContent = availability + replies;
 	};
 	socket.onclose = ({ code }) => {
 		clearTimeout(timeout);

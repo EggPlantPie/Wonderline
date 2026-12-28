@@ -66,7 +66,7 @@ export function realtimeRound(
 	let questions = 0;
 	let allowed: Control[] = [];
 	function respond(prompt: string, actions: Control[] = [], required = false) {
-		if (remaining-- <= 0) return stop(4429);
+		if (remaining-- <= 0) return stop(4412);
 		pending = true;
 		interrupted = false;
 		allowed = actions;

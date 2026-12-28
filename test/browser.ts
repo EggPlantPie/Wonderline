@@ -201,7 +201,11 @@ test("Realtime 2.1 Mini uses private reservations, native speech and bounded gam
 		const stale = await connect({ confirm: true, model });
 		assert.equal((await once(stale, "close"))[0], 4409);
 	}
-	assert.deepEqual(await allowance(), { remaining: 2, busy: false });
+	assert.deepEqual(await allowance(), {
+		remaining: 2,
+		busy: false,
+		replyLimit: 10,
+	});
 	assert.equal(open.mock.callCount(), 0);
 	const auth = { confirm: true, model: c.browserModel };
 	const connection = once(ai, "connection");
@@ -223,7 +227,11 @@ test("Realtime 2.1 Mini uses private reservations, native speech and bounded gam
 	event("session.updated");
 	assert.match((await receive(peer)).response.instructions, /Pip Quill/);
 	assert.equal((await ready)[0].toString(), "ready");
-	assert.deepEqual(await allowance(), { remaining: 1, busy: true });
+	assert.deepEqual(await allowance(), {
+		remaining: 1,
+		busy: true,
+		replyLimit: 10,
+	});
 	const pcm = Buffer.alloc(960, 42);
 	client.send(pcm);
 	assert.deepEqual(await receive(peer), {
@@ -289,7 +297,11 @@ test("Realtime 2.1 Mini uses private reservations, native speech and bounded gam
 	assert.ok(
 		playback.length && playback.every((message) => message === "clear"),
 	);
-	assert.deepEqual(await allowance(), { remaining: 1, busy: false });
+	assert.deepEqual(await allowance(), {
+		remaining: 1,
+		busy: false,
+		replyLimit: 10,
+	});
 	const second = once(ai, "connection");
 	const invalid = await connect(auth);
 	const [secondPeer] = await second;
@@ -298,7 +310,11 @@ test("Realtime 2.1 Mini uses private reservations, native speech and bounded gam
 	await once(invalid, "message");
 	invalid.send(JSON.stringify({ type: "response.create" }));
 	assert.equal((await once(invalid, "close"))[0], 4410);
-	assert.deepEqual(await allowance(), { remaining: 0, busy: true });
+	assert.deepEqual(await allowance(), {
+		remaining: 0,
+		busy: true,
+		replyLimit: 10,
+	});
 	const exhausted = await connect(auth);
 	assert.equal((await once(exhausted, "close"))[0], 4429);
 	assert.equal(open.mock.callCount(), 2);

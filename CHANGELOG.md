@@ -1,3 +1,6 @@
+# 0.5.1 · Browser voice limits
+- Distinguish a session reply cap from a denied reservation. Show the configured reply cap in the free, authenticated allowance check.
+
 # 0.5.0 · Optional Twilio Agent Connect
 - Add an opt-in phone path with the Twilio Agent Connect TypeScript SDK, Media Streams and GPT Realtime 2.1 Mini. Keep the default phone and browser settings.
 - Share the Realtime Mindreader game rules and add loopback tests for signed calls, interruptions, caller controls and limits. Live phone access, cost and quality remain unverified.

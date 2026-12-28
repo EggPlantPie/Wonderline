@@ -235,9 +235,17 @@ export function build(
 						const auth = JSON.parse(data.toString());
 						if (binary) return ws.close(4401);
 						const result = admin.authorize(req, auth?.token, auth?.session);
-						if (result !== 200) return ws.close(result === 429 ? 4429 : 4401);
+						if (result !== 200) return ws.close(result === 429 ? 4428 : 4401);
 						if (auth.checkOnly === true) {
-							ws.send(JSON.stringify(budget.browserAllowance()));
+							ws.send(
+								JSON.stringify({
+									...budget.browserAllowance(),
+									replyLimit:
+										c.browserModel === realtimeModel
+											? Math.min(c.requests, c.voiceLines)
+											: c.voiceLines,
+								}),
+							);
 							return ws.close(1000);
 						}
 						if (auth.confirm !== true) return ws.close(4401);

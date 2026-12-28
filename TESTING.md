@@ -26,3 +26,5 @@ Test the local mic check, cancellation, denied permission and playback on iPhone
 
 ## Sign-in
 Use isolated fixtures over HTTPS. Check both password boundaries (nine and ten characters), wrong passwords and the failed-attempt limit. With Remember me off, reload the page and expect a new login. With it on, restart the browser and check access on both private pages. Sign out, refresh and confirm that the private actions are locked. Verify expired and revoked sessions cannot check allowance or request calls. Signing in and out must leave reservations unchanged.
+
+The free allowance check shows the configured reply cap. With MODEL_REQUESTS=1 in a fixture, Realtime plays its greeting and closes with the reply-limit message when the player answers. A denied reservation should show the session-unavailable message before any greeting.
