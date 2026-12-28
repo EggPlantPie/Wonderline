@@ -13,7 +13,7 @@ export function openRealtime(
 	});
 }
 
-export const browserRealtimeMinutes = 2;
+export const browserRealtimeMinutes = 6;
 const browserQuestionLimit = 20;
 
 const format = { type: "audio/pcm", rate: 24000 };
