@@ -13,8 +13,11 @@ export function config(e: NodeJS.ProcessEnv) {
 	const c = {
 		transport,
 		voiceLines: num("VOICE_LINES", 24, 60),
+		browser: e.BROWSER_VOICE_ENABLED === "true",
 		enabled: e.CALLS_ENABLED === "true",
-		origin: e.PUBLIC_URL ?? "",
+		origin:
+			e.PUBLIC_URL ||
+			(e.RAILWAY_PUBLIC_DOMAIN ? `https://${e.RAILWAY_PUBLIC_DOMAIN}` : ""),
 		token: e.TWILIO_AUTH_TOKEN ?? "",
 		account: e.TWILIO_ACCOUNT_SID ?? "",
 		from: e.TWILIO_NUMBER ?? "",
@@ -30,6 +33,16 @@ export function config(e: NodeJS.ProcessEnv) {
 		concurrency: num("CONCURRENT", 1, 10),
 		hourly: num("CALLS_PER_HOUR", 2),
 	};
+	if (
+		c.browser &&
+		(!/^https:\/\/[a-z0-9.-]+$/.test(c.origin) ||
+			!c.key ||
+			c.secret.length < 32 ||
+			c.secret === c.key ||
+			!e.DB_PATH?.startsWith("/") ||
+			!e.RESERVE_CENTS_PER_MINUTE)
+	)
+		throw Error("Incomplete browser voice settings");
 	if (
 		c.enabled &&
 		(!/^https:\/\/[a-z0-9.-]+$/.test(c.origin) ||
@@ -61,8 +74,7 @@ export function ledger(db: DatabaseSync, c: Config) {
 				Date.parse(`${date.slice(0, 7)}-01`),
 			) as { minutes: number; cents: number };
 	}
-	function reserve(id: string, phone: string, now = Date.now()) {
-		if (!c.enabled || !c.phones.includes(phone)) return false;
+	function allocate(id: string, phone: string, now: number) {
 		const who = createHmac("sha256", c.secret).update(phone).digest("hex");
 		db.exec("BEGIN IMMEDIATE");
 		try {
@@ -92,7 +104,10 @@ export function ledger(db: DatabaseSync, c: Config) {
 		}
 	}
 	return {
-		reserve,
+		reserve: (id: string, phone: string, now = Date.now()) =>
+			c.enabled && c.phones.includes(phone) && allocate(id, phone, now),
+		reserveBrowser: (id: string) =>
+			c.browser && allocate(id, "browser", Date.now()),
 		totals,
 		finish: (id: string) =>
 			db.prepare("UPDATE calls SET until=0 WHERE id=?").run(id),

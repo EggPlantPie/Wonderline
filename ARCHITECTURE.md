@@ -15,3 +15,6 @@ OpenAI speech synthesis reads the game line. The server converts streaming 24 kH
 
 ## Boundaries
 Only 101 is wired. Add an experience registry behind Game for Phase 3, keyed by extension, aliases and optional destination number. Reuse the transport and budget. Keep one replica. Restarts lose games and retain volume-backed reservations. The app does not persist dialogue, audio or raw numbers. SQLite stores inbound SIDs or random IDs, keyed caller hashes, timestamps and reservations. Entries older than 32 days are purged on admission attempts. Stop the service and remove the relevant rows or volume for deletion, considering backups and budget reset. Review Twilio and OpenAI retention separately. Caller ID can be spoofed. Never treat it as admin authentication.
+
+## Browser voice
+The free device check buffers three seconds of 8 kHz mu-law on the client only. Paid browser sessions use a separate same-origin WebSocket. The first message authenticates and confirms the session. A SQLite reservation precedes any provider request. An AudioWorklet sends 20 ms binary frames and Web Audio plays the replies. The same speech, interruption and game logic runs on the server as for Media Streams. No browser credentials travel in URLs. No provider keys travel to the browser.

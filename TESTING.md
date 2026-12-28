@@ -15,3 +15,6 @@ Use only an adult verified phone. Confirm approved costs, provider restrictions,
 4. Verify a small approved merge and rollback from iPhone using the same number. Record commit, timings, outcome and sanitised faults. Do not retain audio or transcripts.
 
 Pending checks include live provider signatures, voice latency, Safari, storage persistence, deployment gates, provider costs and all future experiences. No children in initial tests.
+
+## Browser voice
+Test the local mic check, cancellation, denied permission and playback on iPhone Safari over HTTPS. In disabled mode confirm no paid controls and no audio sent off-device. With mocks verify origin, authentication, consent, limits, bidirectional audio and shutdown. After approval, test actual OpenAI responses with headphones, interrupt a prompt, then say goodbye. Confirm the microphone turns off and phone access stays disabled.

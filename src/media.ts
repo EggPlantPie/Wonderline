@@ -61,8 +61,9 @@ export function handleStream(
 	ws: WebSocket,
 	c: Config,
 	call: { sid: string; game: Game; brain: Brain; direct: boolean },
-	finish: () => void,
+	finish: (code: number) => void,
 	api: typeof voiceApi,
+	browser = false,
 ) {
 	let streamSid = "";
 	let listener: WebSocket | undefined;
@@ -73,19 +74,24 @@ export function handleStream(
 	let audioBytes = c.minutes * 60 * 8000;
 	let latest = "";
 	const game = call.game;
-	const timer = setTimeout(stop, 10000).unref();
-	function stop() {
+	const timer = setTimeout(() => stop(), 10000).unref();
+	function stop(code = 4410) {
 		if (closed) return;
 		closed = true;
 		clearTimeout(timer);
 		game.interrupt();
 		speech?.abort();
 		listener?.close();
-		finish();
+		finish(code);
 	}
 	function send(event: string, payload?: string) {
 		if (ws.readyState !== WebSocket.OPEN || ws.bufferedAmount > 128000)
 			return stop();
+		if (browser) {
+			if (payload) ws.send(Buffer.from(payload, "base64"));
+			else ws.send(event);
+			return;
+		}
 		ws.send(
 			JSON.stringify({
 				event,
@@ -101,7 +107,7 @@ export function handleStream(
 	}
 	async function say(line: string) {
 		if (!line || closed) return;
-		if (--remaining < 0) return stop();
+		if (--remaining < 0) return stop(4429);
 		const current = new AbortController();
 		speech = current;
 		try {
@@ -116,14 +122,14 @@ export function handleStream(
 	async function turn(input: string, key = false) {
 		interrupt();
 		const line = await game.turn(input, call.brain, key);
-		if (game.phase === "end") stop();
+		if (game.phase === "end") stop(1000);
 		else await say(line);
 	}
 	function start() {
 		const ai = api.listen(c.key);
 		listener = ai;
-		ai.on("error", stop);
-		ai.on("close", stop);
+		ai.on("error", () => stop());
+		ai.on("close", () => stop());
 		ai.on("open", () =>
 			ai.send(
 				JSON.stringify({
@@ -157,6 +163,7 @@ export function handleStream(
 						if (ready) return;
 						clearTimeout(timer);
 						ready = true;
+						if (browser) send("ready");
 						await say(
 							call.direct
 								? `Wonderline fictional AI. ${game.start()}`
@@ -182,8 +189,28 @@ export function handleStream(
 			}
 		});
 	}
-	ws.on("error", stop);
-	ws.on("close", stop);
+	ws.on("error", () => stop());
+	ws.on("close", () => stop());
+	function append(audio: string) {
+		audioBytes -= Buffer.byteLength(audio, "base64");
+		if (!listener || audioBytes < 0 || listener.bufferedAmount > 128000)
+			return stop();
+		listener.send(JSON.stringify({ type: "input_audio_buffer.append", audio }));
+	}
+	if (browser) {
+		ws.on("message", (data, binary) => {
+			if (closed) return;
+			if (!binary || !Buffer.isBuffer(data) || data.length !== 160)
+				return stop();
+			if (ready) append(data.toString("base64"));
+		});
+		try {
+			start();
+		} catch {
+			stop();
+		}
+		return stop;
+	}
 	ws.on("message", async (data) => {
 		if (closed) return;
 		try {
@@ -224,11 +251,7 @@ export function handleStream(
 					!/^[A-Za-z0-9+/]+={0,2}$/.test(audio)
 				)
 					return stop();
-				audioBytes -= Buffer.byteLength(audio, "base64");
-				if (audioBytes < 0 || listener.bufferedAmount > 128000) return stop();
-				listener.send(
-					JSON.stringify({ type: "input_audio_buffer.append", audio }),
-				);
+				append(audio);
 			}
 		} catch {
 			stop();
