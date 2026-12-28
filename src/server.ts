@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { DatabaseSync } from "node:sqlite";
 import twilio from "twilio";
 import { type WebSocket, WebSocketServer } from "ws";
-import { type Config, ledger } from "./budget.ts";
+import { type Config, ledger, realtimeModel } from "./budget.ts";
 import { type Brain, Game, welcome } from "./game.ts";
 import { handleStream, voiceApi } from "./media.ts";
 import { model } from "./model.ts";
@@ -231,7 +231,7 @@ export function build(
 							ws.close(code);
 						}
 						const stop =
-							c.browserModel === "gpt-realtime-mini"
+							c.browserModel === realtimeModel
 								? handleRealtime(ws, c, done, realtime)
 								: handleStream(
 										ws,

@@ -1,5 +1,7 @@
 import { createHmac } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+export const realtimeModel = "gpt-realtime-2.1-mini";
+
 export function config(e: NodeJS.ProcessEnv) {
 	function num(name: string, value: number, max = 100000) {
 		const n = Number(e[name] || value);
@@ -10,8 +12,8 @@ export function config(e: NodeJS.ProcessEnv) {
 	const transport = e.VOICE_TRANSPORT || "streams";
 	if (transport !== "streams" && transport !== "relay")
 		throw Error("Invalid VOICE_TRANSPORT");
-	const browserModel = e.BROWSER_VOICE_MODEL || "gpt-realtime-mini";
-	if (browserModel !== "standard" && browserModel !== "gpt-realtime-mini")
+	const browserModel = e.BROWSER_VOICE_MODEL || realtimeModel;
+	if (browserModel !== "standard" && browserModel !== realtimeModel)
 		throw Error("Invalid BROWSER_VOICE_MODEL");
 	const c = {
 		browserModel,

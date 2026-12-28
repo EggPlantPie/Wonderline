@@ -2,14 +2,11 @@ import WebSocket from "ws";
 import type { Config } from "./budget.ts";
 import { Game } from "./game.ts";
 
-export function openRealtime(key: string) {
-	return new WebSocket(
-		"wss://api.openai.com/v1/realtime?model=gpt-realtime-mini",
-		{
-			headers: { Authorization: `Bearer ${key}` },
-			handshakeTimeout: 6000,
-		},
-	);
+export function openRealtime(key: string, url: string) {
+	return new WebSocket(url, {
+		headers: { Authorization: `Bearer ${key}` },
+		handshakeTimeout: 6000,
+	});
 }
 
 const format = { type: "audio/pcm", rate: 24000 };
@@ -132,7 +129,10 @@ export function handleRealtime(
 		send({ type: "input_audio_buffer.append", audio: data.toString("base64") });
 	});
 	try {
-		ai = open(c.key);
+		ai = open(
+			c.key,
+			`wss://api.openai.com/v1/realtime?model=${encodeURIComponent(c.browserModel)}`,
+		);
 	} catch {
 		stop();
 		return stop;
@@ -147,6 +147,7 @@ export function handleRealtime(
 				output_modalities: ["audio"],
 				instructions: persona,
 				max_output_tokens: 256,
+				reasoning: { effort: "minimal" },
 				audio: {
 					input: {
 						format,

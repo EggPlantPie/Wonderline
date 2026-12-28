@@ -125,7 +125,7 @@ test("browser audio uses authenticated, budgeted sessions with no phone service"
 	assert.equal(dial.mock.callCount(), 0);
 });
 
-test("Realtime Mini uses private reservations, native speech and bounded game controls", {
+test("Realtime 2.1 Mini uses private reservations, native speech and bounded game controls", {
 	timeout: 8000,
 }, async (t) => {
 	const db = new DatabaseSync(":memory:");
@@ -145,7 +145,13 @@ test("Realtime Mini uses private reservations, native speech and bounded game co
 	await once(ai, "listening");
 	const addr = ai.address();
 	assert.ok(addr && typeof addr !== "string");
-	const open = t.mock.fn(() => new WebSocket(`ws://127.0.0.1:${addr.port}`));
+	const open = t.mock.fn((_key: string, url: string) => {
+		assert.equal(
+			url,
+			"wss://api.openai.com/v1/realtime?model=gpt-realtime-2.1-mini",
+		);
+		return new WebSocket(`ws://127.0.0.1:${addr.port}`);
+	});
 	const server = build(
 		c,
 		db,
@@ -169,7 +175,7 @@ test("Realtime Mini uses private reservations, native speech and bounded game co
 	const status = await (await fetch(`http://${host}/voice-status`)).json();
 	assert.deepEqual(status, {
 		available: true,
-		model: "gpt-realtime-mini",
+		model: "gpt-realtime-2.1-mini",
 		minutes: 2,
 		cents: 50,
 	});
@@ -191,8 +197,10 @@ test("Realtime Mini uses private reservations, native speech and bounded game co
 	}
 	const denied = await connect({ checkOnly: true, token: "bad" });
 	assert.equal((await once(denied, "close"))[0], 4401);
-	const stale = await connect({ confirm: true, model: "standard" });
-	assert.equal((await once(stale, "close"))[0], 4409);
+	for (const model of ["standard", "gpt-realtime-mini", "gpt-realtime-2.1"]) {
+		const stale = await connect({ confirm: true, model });
+		assert.equal((await once(stale, "close"))[0], 4409);
+	}
 	assert.deepEqual(await allowance(), { remaining: 2, busy: false });
 	assert.equal(open.mock.callCount(), 0);
 	const auth = { confirm: true, model: c.browserModel };
@@ -205,6 +213,8 @@ test("Realtime Mini uses private reservations, native speech and bounded game co
 	const setup = await receive(peer);
 	assert.equal(setup.type, "session.update");
 	assert.equal(setup.session.type, "realtime");
+	assert.deepEqual(setup.session.reasoning, { effort: "minimal" });
+	assert.equal(setup.session.max_output_tokens, 256);
 	assert.equal(setup.session.audio.input.turn_detection.create_response, false);
 	const format = { type: "audio/pcm", rate: 24000 };
 	assert.deepEqual(setup.session.audio.input.format, format);

@@ -10,11 +10,11 @@ fetch("/voice-status")
 	.then((info) => {
 		limit = info.minutes;
 		model = info.model;
-		if (!["standard", "gpt-realtime-mini"].includes(model)) throw Error();
+		if (!["standard", "gpt-realtime-2.1-mini"].includes(model)) throw Error();
 		const label =
 			model === "standard"
 				? "Standard voice"
-				: "Realtime Mini · Marin · 24 kHz";
+				: `Realtime Mini · Marin · 24 kHz\nModel: ${model}`;
 		charge = `${label}. Up to ${info.minutes} minutes. Estimated budget reservation US$${(info.cents / 100).toFixed(2)}. Actual OpenAI charges vary.`;
 		el("notice").textContent = info.available
 			? charge
@@ -155,7 +155,7 @@ async function begin(paid) {
 		access.value = "";
 	}
 	const session = {
-		pcm: paid && model === "gpt-realtime-mini",
+		pcm: paid && model === "gpt-realtime-2.1-mini",
 		sources: new Set(),
 		next: 0,
 	};

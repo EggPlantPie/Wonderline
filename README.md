@@ -16,4 +16,4 @@ See [setup and approvals](DEPLOYMENT.md), [costs](COSTS.md), [testing](TESTING.m
 [MIT](LICENSE)
 
 ## Browser voice
-Open /voice-test on HTTPS for a free three-second microphone and speaker check. It works without credentials or a telephone number. Authenticated testing uses OpenAI Realtime Mini with the Marin voice at 24 kHz. Check the test allowance for free before starting a paid session. See [browser setup](DEPLOYMENT.md#browser-voice-without-twilio). Never enter an API key into Wonderline.
+Open /voice-test on HTTPS for a free three-second microphone and speaker check. It works without credentials or a telephone number. Authenticated testing uses OpenAI Realtime 2.1 Mini with the Marin voice at 24 kHz. Check the test allowance for free before starting a paid session. See [browser setup](DEPLOYMENT.md#browser-voice-without-twilio). Never enter an API key into Wonderline.
