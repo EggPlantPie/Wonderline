@@ -216,7 +216,7 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 	assert.equal(setup.type, "session.update");
 	assert.equal(setup.session.type, "realtime");
 	assert.deepEqual(setup.session.reasoning, { effort: "minimal" });
-	assert.equal(setup.session.max_output_tokens, 256);
+	assert.equal(setup.session.max_output_tokens, "inf");
 	assert.equal(setup.session.audio.input.turn_detection.create_response, false);
 	const format = { type: "audio/pcm", rate: 24000 };
 	assert.deepEqual(setup.session.audio.input.format, format);

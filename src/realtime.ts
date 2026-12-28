@@ -25,12 +25,15 @@ const controls = {
 };
 type Control = keyof typeof controls;
 
-export function realtimeSession(format: { type: string; rate?: number }) {
+export function realtimeSession(
+	format: { type: string; rate?: number },
+	maxOutputTokens: number | "inf" = 256,
+) {
 	return {
 		type: "realtime",
 		output_modalities: ["audio"],
 		instructions: persona,
-		max_output_tokens: 256,
+		max_output_tokens: maxOutputTokens,
 		reasoning: { effort: "minimal" },
 		audio: {
 			input: {
@@ -322,7 +325,8 @@ export function handleRealtime(
 	ai.on("open", () =>
 		send({
 			type: "session.update",
-			session: realtimeSession(format),
+			// Use the model’s output limit for browser voice.
+			session: realtimeSession(format, "inf"),
 		}),
 	);
 	ai.on("message", async (data) => {

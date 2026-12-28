@@ -1,3 +1,6 @@
+# 0.5.4 · Browser reply length
+- Use the model’s output limit for browser Realtime replies after production attempts ended with `max_output_tokens`. Keep the short-dialogue prompts and per-test limits.
+
 # 0.5.3 · Browser voice diagnostics
 - Record safe Realtime disconnect diagnostics, including client and upstream WebSocket close codes, upstream handshake HTTP status and known OpenAI error codes.
 

@@ -173,6 +173,7 @@ for (const scenario of [
 		assert.equal(setup.session.audio.input.format.type, "audio/pcmu");
 		assert.equal(setup.session.audio.output.format.type, "audio/pcmu");
 		assert.equal(setup.session.audio.output.voice, "marin");
+		assert.equal(setup.session.max_output_tokens, 256);
 		assert.equal(
 			setup.session.audio.input.turn_detection.create_response,
 			false,
