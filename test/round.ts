@@ -32,6 +32,7 @@ test("phone clue turns do not offer browser early guesses", async () => {
 	round.start();
 	await round.done({ status: "completed", output: [{ type: "message" }] });
 	round.commit();
+	assert.match(JSON.stringify(responses[0]), /Is it alive, or was it once/);
 	const clue = JSON.stringify(responses[1]);
 	assert.match(clue, /No guess yet/);
 	assert.doesNotMatch(clue, /call guess|"name":"guess"|silent rival/);

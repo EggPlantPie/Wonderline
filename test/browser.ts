@@ -225,7 +225,7 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 	event("session.updated");
 	assert.match(
 		(await receive(peer)).response.instructions,
-		/fictional AI.*Pip Quill.*think too loudly/,
+		/fictional AI.*Pip Quill.*think too loudly.*Is it an animal, a plant, a person, or something else\?/,
 	);
 	assert.equal((await ready)[0].toString(), "ready");
 	const pcm = Buffer.alloc(960, 42);
@@ -264,6 +264,10 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 		done({ type: "message", content: [{ type: "output_audio", transcript }] });
 	}
 	const first = await receive(peer);
+	assert.match(
+		first.response.instructions,
+		/Use the opening category as a clue/,
+	);
 	assert.match(first.response.instructions, /fallible silent rival/);
 	assert.match(first.response.instructions, /eliminate many plausible options/);
 	assert.match(first.response.instructions, /Clue 2 of at most 20/);
@@ -276,11 +280,14 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 	assert.match(ack.value[0].toString(), /"call_id":"repeat-test"/);
 	const repeatLine = await repeated.next();
 	assert.ok(!repeatLine.done);
-	assert.match(repeatLine.value[0].toString(), /Is it alive, or was it once/);
+	assert.match(
+		repeatLine.value[0].toString(),
+		/Is it an animal, a plant, a person, or something else/,
+	);
 	await repeated.return?.();
-	clue("Is it alive, or was it once?");
+	clue("Is it an animal, a plant, a person, or something else?");
 	assert.match((await reply()).response.instructions, /Clue 2 of at most 20/);
-	clue("How curious! Is it alive, or was it once?");
+	clue("How curious! Is it an animal, a plant, a person, or something else?");
 	// The opening already asked this question. It must not count twice.
 	for (let n = 2; n <= 20; n++) {
 		assert.match(
@@ -323,7 +330,10 @@ test("Realtime 2.1 Mini uses admin sign-in, native speech and bounded game contr
 	done({ type: "function_call", name: "yes", call_id: "replay" });
 	await replay;
 	assert.match(JSON.stringify(events[3]), /"call_id":"replay"/);
-	assert.match(JSON.stringify(events[4]), /New thought.*Is it alive/);
+	assert.match(
+		JSON.stringify(events[4]),
+		/New thought.*Is it an animal, a plant, a person, or something else/,
+	);
 	done();
 	// The replay can continue past the former ten-response limit.
 	for (let question = 2; question <= 5; question++) {
