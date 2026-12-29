@@ -1,4 +1,5 @@
 # Unreleased
+- Start browser Realtime rounds and replays with a category question.
 - Let browser Realtime Pip guess when confident, with 20 questions as the ceiling. Phone limits are unchanged.
 - Give browser Realtime Pip a dry sense of humour, a silent crystal ball rival and distinct opening, reveal and replay dialogue.
 

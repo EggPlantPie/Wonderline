@@ -29,6 +29,6 @@ Use isolated fixtures over HTTPS. Check both password boundaries (nine and ten c
 
 Verify that the Realtime browser page shows a six-minute session and allows a replay beyond ten responses. Check that distinctive clues allow a guess before question 20 and that a yes or no resolves it and offers replay. With ambiguous clues, verify a guess is required after the answer to question 20. Check that a clarification or duplicate question leaves the clue count unchanged. The phone path continues to enforce its response cap.
 
-Check that Pip keeps the AI disclosure, reacts briefly to surprising clues and varies the result line across repeated wins or misses. Interrupt a reveal and check that Pip can take another clue before asking for a verdict.
+Check that new rounds and replays ask for the category first. Try “plant” and “something else” and check that the next question narrows the possibilities. Check that Pip keeps the AI disclosure, reacts briefly to surprising clues and varies the result line across repeated wins or misses. Interrupt a reveal and check that Pip can take another clue before asking for a verdict.
 
 On a supported iPhone, set a short Auto-Lock timer and start a browser voice test. Leave the page visible and confirm the screen stays awake past the usual lock time. End the test and check that Auto-Lock resumes. Also check that a denied wake lock does not prevent voice testing.
